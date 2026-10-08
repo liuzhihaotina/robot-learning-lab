@@ -1,0 +1,3777 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>3D 坐标变换实验室</title>
+  <style>
+    :root {
+      --bg: #080a0d;
+      --panel: #0f1318;
+      --panel-2: #141920;
+      --panel-3: #1a2028;
+      --line: #27303a;
+      --line-soft: #1d242c;
+      --text: #eef3f8;
+      --muted: #8794a3;
+      --muted-2: #596675;
+      --accent: #55d6be;
+      --accent-soft: rgba(85, 214, 190, 0.12);
+      --x: #ff626d;
+      --y: #54d98c;
+      --z: #63a6ff;
+      --warn: #ffc857;
+      --danger: #ff7185;
+      --radius: 10px;
+      --topbar: 58px;
+      --statusbar: 27px;
+      font-family: Inter, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    button, input, select { font: inherit; }
+    button, select, input { color: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      display: grid;
+      grid-template-rows: var(--topbar) minmax(0, 1fr) var(--statusbar);
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(10, 13, 17, 0.96);
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 220px;
+      margin-right: 4px;
+    }
+
+    .brand-mark {
+      position: relative;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background:
+        linear-gradient(90deg, transparent 48%, var(--z) 49%, var(--z) 53%, transparent 54%),
+        linear-gradient(0deg, transparent 48%, var(--x) 49%, var(--x) 53%, transparent 54%);
+      box-shadow: inset 0 0 0 5px #10151b;
+    }
+
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      left: 12px;
+      top: 4px;
+      width: 2px;
+      height: 18px;
+      background: var(--y);
+      transform: rotate(40deg);
+      transform-origin: center bottom;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.1;
+      letter-spacing: .04em;
+      font-weight: 700;
+    }
+
+    .brand small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .08em;
+    }
+
+    .segmented {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0a0d11;
+    }
+
+    .segmented button {
+      min-height: 28px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 5px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .segmented button:hover { color: var(--text); }
+    .segmented button.active {
+      color: #eafffb;
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1px rgba(85, 214, 190, .3);
+    }
+
+    .top-spacer { flex: 1; min-width: 8px; }
+
+    .top-select {
+      min-width: 145px;
+      height: 34px;
+      padding: 0 30px 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      outline: none;
+      background: var(--panel);
+      font-size: 12px;
+    }
+
+    .icon-button, .text-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      color: var(--muted);
+    }
+
+    .icon-button { width: 34px; font-size: 16px; }
+    .text-button { gap: 6px; padding: 0 11px; font-size: 12px; }
+    .icon-button:hover, .text-button:hover {
+      color: var(--text);
+      border-color: #3a4653;
+      background: var(--panel-2);
+    }
+
+    .workspace {
+      position: relative;
+      display: grid;
+      grid-template-columns: 250px minmax(320px, 1fr) 348px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .workspace.left-collapsed { grid-template-columns: 0 minmax(320px, 1fr) 348px; }
+    .workspace.right-collapsed { grid-template-columns: 250px minmax(320px, 1fr) 0; }
+    .workspace.left-collapsed.right-collapsed { grid-template-columns: 0 minmax(320px, 1fr) 0; }
+
+    .sidebar, .inspector {
+      min-width: 0;
+      overflow: hidden;
+      background: var(--panel);
+      z-index: 15;
+      transition: opacity .18s ease;
+    }
+
+    .sidebar {
+      border-right: 1px solid var(--line);
+    }
+
+    .inspector {
+      border-left: 1px solid var(--line);
+    }
+
+    .left-collapsed .sidebar, .right-collapsed .inspector {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .scroll {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #303b47 transparent;
+    }
+
+    .panel-section {
+      padding: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-head h2, .section-head h3 {
+      margin: 0;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .tiny-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 26px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--muted);
+      background: var(--panel-2);
+      font-size: 11px;
+    }
+
+    .tiny-button:hover { color: var(--text); border-color: #465565; }
+    .tiny-button.danger:hover { color: var(--danger); border-color: rgba(255, 113, 133, .5); }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      flex: 0 0 auto;
+    }
+
+    .switch input { position: absolute; opacity: 0; }
+    .switch span {
+      position: absolute;
+      inset: 0;
+      border: 1px solid #35404c;
+      border-radius: 99px;
+      background: #171c22;
+      transition: .18s ease;
+    }
+    .switch span::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #687585;
+      transition: .18s ease;
+    }
+    .switch input:checked + span {
+      border-color: rgba(85, 214, 190, .55);
+      background: rgba(85, 214, 190, .18);
+    }
+    .switch input:checked + span::after {
+      transform: translateX(16px);
+      background: var(--accent);
+    }
+
+    .frame-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .frame-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 28px;
+      gap: 4px;
+    }
+
+    .frame-row {
+      display: grid;
+      grid-template-columns: 9px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      min-height: 38px;
+      padding: 4px 7px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      text-align: left;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .frame-row:hover { background: var(--panel-2); color: var(--text); }
+    .frame-row.active {
+      border-color: rgba(85, 214, 190, .24);
+      background: rgba(85, 214, 190, .08);
+      color: var(--text);
+    }
+    .frame-row.selected {
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
+
+    .frame-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      box-shadow: 0 0 0 3px rgba(255,255,255,.035);
+    }
+
+    .frame-copy {
+      min-width: 0;
+    }
+    .frame-copy strong {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .frame-copy small {
+      display: block;
+      margin-top: 2px;
+      overflow: hidden;
+      color: var(--muted-2);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .frame-depth {
+      color: var(--muted-2);
+      font: 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .row-delete {
+      width: 28px;
+      height: 38px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted-2);
+    }
+    .row-delete:hover { color: var(--danger); background: rgba(255, 113, 133, .08); }
+
+    .point-card {
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0b0f13;
+    }
+
+    .point-card.selected { border-color: rgba(255, 200, 87, .55); }
+    .point-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      font-size: 12px;
+    }
+    .point-name { display: flex; align-items: center; gap: 7px; font-weight: 650; }
+    .point-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px rgba(255,200,87,.65); }
+
+    .field-label {
+      display: block;
+      margin: 10px 0 5px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .compact-select {
+      width: 100%;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      outline: none;
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 11px;
+    }
+    .compact-select:focus { border-color: rgba(85,214,190,.55); }
+    .compact-select:disabled { opacity: .45; }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .axis-swatch { width: 12px; height: 2px; }
+
+    .stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #090b0e;
+    }
+
+    .view {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+    .view.active { display: block; }
+
+    .canvas-host {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(31, 40, 49, .25), transparent 52%),
+        #090b0e;
+    }
+
+    .canvas-host canvas { display: block; width: 100%; height: 100%; }
+
+    .hud {
+      position: absolute;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .hud-top-left { top: 12px; left: 12px; }
+    .hud-bottom-left { left: 12px; bottom: 12px; }
+    .hud-top-right { top: 12px; right: 12px; text-align: right; }
+
+    .hud-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 27px;
+      margin: 0 5px 5px 0;
+      padding: 0 9px;
+      border: 1px solid rgba(80, 94, 108, .42);
+      border-radius: 6px;
+      color: #b8c4d0;
+      background: rgba(10, 13, 17, .78);
+      backdrop-filter: blur(8px);
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .hud-help {
+      color: var(--muted);
+      font-size: 10px;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      height: 100%;
+    }
+    .compare-pane {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      border-right: 1px solid var(--line);
+    }
+    .compare-pane:last-child { border-right: 0; }
+    .compare-title {
+      position: absolute;
+      z-index: 7;
+      left: 12px;
+      right: 12px;
+      top: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .compare-title h2 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .compare-title p {
+      margin: 0;
+      color: var(--muted);
+      font: 10px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .order-badge {
+      padding: 4px 7px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--accent);
+      background: rgba(10,13,17,.74);
+      font: 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .compare-result {
+      position: absolute;
+      z-index: 7;
+      left: 12px;
+      bottom: 12px;
+      padding: 7px 9px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(10,13,17,.78);
+      color: #dce5ee;
+      font: 11px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+      pointer-events: none;
+    }
+
+    .inspector-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      height: 42px;
+      border-bottom: 1px solid var(--line);
+      background: #0b0f13;
+    }
+    .inspector-tabs button {
+      border: 0;
+      border-right: 1px solid var(--line-soft);
+      background: transparent;
+      color: var(--muted-2);
+      font-size: 10px;
+    }
+    .inspector-tabs button:last-child { border-right: 0; }
+    .inspector-tabs button:hover { color: var(--text); }
+    .inspector-tabs button.active {
+      color: var(--accent);
+      box-shadow: inset 0 -2px 0 var(--accent);
+      background: rgba(85,214,190,.04);
+    }
+
+    .inspector-body {
+      height: calc(100% - 42px);
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #303b47 transparent;
+    }
+    .tab-panel { display: none; padding: 14px; }
+    .tab-panel.active { display: block; }
+
+    .panel-title {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .panel-title h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .panel-title p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+    .control-group {
+      margin-bottom: 16px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .control-group:last-child { border-bottom: 0; }
+    .control-group-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .axis-control {
+      display: grid;
+      grid-template-columns: 18px minmax(70px, 1fr) 67px;
+      align-items: center;
+      gap: 7px;
+      min-height: 34px;
+    }
+    .axis-letter {
+      font: 700 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      margin: 0;
+      appearance: none;
+      border-radius: 99px;
+      outline: none;
+      background: #29323c;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      width: 12px;
+      height: 12px;
+      appearance: none;
+      border: 2px solid #0d1116;
+      border-radius: 50%;
+      background: #aab6c2;
+      box-shadow: 0 0 0 1px #46515d;
+    }
+    input[type="number"] {
+      width: 100%;
+      height: 28px;
+      padding: 0 6px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      outline: none;
+      background: #0b0f13;
+      color: #dbe4ec;
+      font: 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    input[type="number"]:focus { border-color: rgba(85,214,190,.6); }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mode-button {
+      flex: 1;
+      min-width: 70px;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .mode-button:hover { color: var(--text); }
+    .mode-button.active {
+      color: var(--accent);
+      border-color: rgba(85,214,190,.4);
+      background: var(--accent-soft);
+    }
+
+    .info-card, .formula-card, .matrix-card {
+      margin-bottom: 10px;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0b0f13;
+    }
+    .info-card h3, .formula-card h3, .matrix-card h3 {
+      margin: 0 0 7px;
+      color: #dce5ee;
+      font-size: 11px;
+      font-weight: 650;
+    }
+    .info-card p, .formula-card p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.58;
+    }
+    .formula {
+      overflow-wrap: anywhere;
+      color: #d8e3ed;
+      font: 11px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .formula .accent { color: var(--accent); }
+    .formula .warn { color: var(--warn); }
+
+    .coord-list { display: flex; flex-direction: column; gap: 6px; }
+    .coord-row {
+      display: grid;
+      grid-template-columns: minmax(62px, .7fr) minmax(0, 1.7fr);
+      align-items: center;
+      gap: 8px;
+      padding: 8px 9px;
+      border: 1px solid var(--line-soft);
+      border-radius: 6px;
+      background: #0b0f13;
+    }
+    .coord-row.active { border-color: rgba(85,214,190,.38); background: rgba(85,214,190,.05); }
+    .coord-label {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .coord-value {
+      text-align: right;
+      color: #dbe5ee;
+      font: 10px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .matrix-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .matrix-head h3 { margin: 0; }
+    .matrix-head span { color: var(--muted-2); font-size: 9px; }
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      overflow: hidden;
+      border: 1px solid var(--line-soft);
+      border-radius: 5px;
+      background: #090c10;
+    }
+    .matrix-grid span {
+      min-width: 0;
+      padding: 5px 2px;
+      border-right: 1px solid #171d24;
+      border-bottom: 1px solid #171d24;
+      color: #c7d2dc;
+      text-align: center;
+      font: 9px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .matrix-grid span:nth-child(4n) { border-right: 0; color: var(--warn); }
+    .matrix-grid span:nth-last-child(-n+4) { border-bottom: 0; }
+    .matrix-note { margin-top: 7px; color: var(--muted-2); font-size: 9px; line-height: 1.45; }
+
+    .chain {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    .chain-node {
+      padding: 4px 7px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: #cbd6df;
+      background: var(--panel-2);
+      font-size: 10px;
+    }
+    .chain-arrow { color: var(--muted-2); font-size: 10px; }
+
+    .number-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .number-field {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      align-items: center;
+      gap: 5px;
+    }
+    .number-field label {
+      color: var(--muted);
+      font: 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .sequence-entry, .sequence-toolbar {
+      display: grid;
+      gap: 7px;
+    }
+    .sequence-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sequence-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sequence-toolbar .wide { grid-column: span 2; }
+    .sequence-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .sequence-check input { accent-color: var(--accent); }
+    .sequence-step {
+      margin-bottom: 9px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0b0f13;
+    }
+    .sequence-step.disabled { opacity: .58; }
+    .sequence-step-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 35px;
+      padding: 5px 7px 5px 9px;
+      border-bottom: 1px solid var(--line-soft);
+      background: #0e1318;
+    }
+    .sequence-step-title {
+      min-width: 0;
+      flex: 1;
+      color: #dce5ee;
+      font-size: 10px;
+      font-weight: 650;
+    }
+    .sequence-step-title small {
+      display: block;
+      margin-top: 2px;
+      overflow: hidden;
+      color: var(--muted-2);
+      font: 8px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sequence-step-actions { display: flex; gap: 3px; }
+    .sequence-icon {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--line-soft);
+      border-radius: 4px;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .sequence-icon:hover:not(:disabled) { color: var(--text); border-color: var(--line); }
+    .sequence-icon:disabled { cursor: default; opacity: .3; }
+    .sequence-step-body { padding: 8px; }
+    .sequence-fields {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .sequence-field {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .sequence-field.wide { grid-column: span 2; }
+    .sequence-field label {
+      color: var(--muted-2);
+      font-size: 8px;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    .sequence-field .compact-select,
+    .sequence-field input[type="number"] { height: 29px; font-size: 9px; }
+    .sequence-sign {
+      margin-top: 7px;
+      padding: 6px 7px;
+      border-radius: 5px;
+      background: rgba(85,214,190,.045);
+      color: var(--muted);
+      font: 9px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .sequence-sign b { color: var(--accent); font-weight: 600; }
+    .sequence-matrices {
+      display: none;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .sequence-step.expanded .sequence-matrices { display: block; }
+    .sequence-matrices .matrix-card { margin-bottom: 7px; padding: 8px; }
+    .matrix-grid.matrix-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .matrix-grid.matrix-3 span:nth-child(4n) { border-right: 1px solid #171d24; color: #c7d2dc; }
+    .matrix-grid.matrix-3 span:nth-child(3n) { border-right: 0; }
+    .matrix-grid.matrix-3 span:nth-last-child(-n+4) { border-bottom: 1px solid #171d24; }
+    .matrix-grid.matrix-3 span:nth-last-child(-n+3) { border-bottom: 0; }
+    .sequence-summary {
+      position: sticky;
+      top: -14px;
+      z-index: 3;
+      margin: -14px -14px 11px;
+      padding: 14px 14px 4px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(14,18,23,.97);
+      backdrop-filter: blur(8px);
+    }
+    .sequence-summary .matrix-card { margin-bottom: 8px; }
+    .sequence-matrix-step {
+      margin-bottom: 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0b0f13;
+    }
+    .sequence-matrix-step > summary {
+      display: grid;
+      gap: 3px;
+      padding: 9px 10px;
+      color: #dce5ee;
+      font-size: 10px;
+      cursor: pointer;
+      list-style-position: inside;
+    }
+    .sequence-matrix-step > summary small {
+      padding-left: 15px;
+      color: var(--muted-2);
+      font: 8px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .sequence-matrix-step-body {
+      padding: 0 9px 9px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .sequence-matrix-step-body .matrix-card:first-child { margin-top: 9px; }
+    .sequence-empty {
+      margin: 9px 0;
+      padding: 16px 10px;
+      border: 1px dashed var(--line);
+      border-radius: 7px;
+      color: var(--muted-2);
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+    .sequence-rule {
+      margin-top: 8px;
+      color: var(--muted-2);
+      font-size: 9px;
+      line-height: 1.5;
+    }
+
+    .empty-state {
+      padding: 26px 12px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 0 10px;
+      border-top: 1px solid var(--line);
+      background: #090c10;
+      color: var(--muted-2);
+      font-size: 9px;
+      letter-spacing: .02em;
+      z-index: 30;
+    }
+    .statusbar .status { color: var(--muted); }
+    .statusbar .status.ok::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(85,214,190,.65);
+    }
+    .status-spacer { flex: 1; }
+
+    .toast {
+      position: fixed;
+      z-index: 100;
+      left: 50%;
+      bottom: 42px;
+      max-width: min(420px, calc(100vw - 32px));
+      padding: 9px 13px;
+      border: 1px solid #3b4754;
+      border-radius: 7px;
+      opacity: 0;
+      transform: translate(-50%, 8px);
+      background: rgba(18,23,29,.96);
+      color: #dce6ef;
+      box-shadow: 0 10px 35px rgba(0,0,0,.3);
+      font-size: 11px;
+      pointer-events: none;
+      transition: .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .modal-backdrop {
+      position: fixed;
+      z-index: 80;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 18px;
+      background: rgba(3,5,7,.72);
+      backdrop-filter: blur(5px);
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(540px, 100%);
+      max-height: min(700px, calc(100vh - 36px));
+      overflow: auto;
+      border: 1px solid #35414d;
+      border-radius: 12px;
+      background: var(--panel);
+      box-shadow: 0 24px 80px rgba(0,0,0,.55);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 17px;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal-head h2 { margin: 0; font-size: 14px; }
+    .modal-body { padding: 16px 17px 20px; }
+    .modal-body h3 { margin: 16px 0 6px; font-size: 11px; color: #dce5ee; }
+    .modal-body h3:first-child { margin-top: 0; }
+    .modal-body p, .modal-body li { color: var(--muted); font-size: 11px; line-height: 1.65; }
+    .modal-body ul { margin: 6px 0; padding-left: 18px; }
+    kbd {
+      padding: 2px 5px;
+      border: 1px solid #3a4652;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      background: #171c22;
+      color: #dbe5ee;
+      font: 9px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .boot-error {
+      position: fixed;
+      z-index: 200;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: #080a0d;
+    }
+    .boot-error.show { display: grid; }
+    .boot-error article {
+      width: min(560px, 100%);
+      padding: 24px;
+      border: 1px solid rgba(255,113,133,.35);
+      border-radius: 12px;
+      background: #11151a;
+    }
+    .boot-error h1 { margin: 0 0 10px; font-size: 18px; }
+    .boot-error p { margin: 6px 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .boot-error code { color: var(--warn); }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 220px minmax(300px, 1fr) 310px; }
+      .workspace.left-collapsed { grid-template-columns: 0 minmax(300px, 1fr) 310px; }
+      .workspace.right-collapsed { grid-template-columns: 220px minmax(300px, 1fr) 0; }
+      .brand { min-width: 190px; }
+      .brand small { display: none; }
+    }
+
+    @media (max-width: 820px) {
+      .brand { min-width: auto; }
+      .brand h1 { display: none; }
+      .top-select { min-width: 120px; max-width: 140px; }
+      .workspace, .workspace.left-collapsed, .workspace.right-collapsed, .workspace.left-collapsed.right-collapsed {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .sidebar, .inspector {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: min(310px, 88vw);
+        box-shadow: 12px 0 35px rgba(0,0,0,.35);
+      }
+      .sidebar { left: 0; }
+      .inspector { right: 0; box-shadow: -12px 0 35px rgba(0,0,0,.35); }
+      .left-collapsed .sidebar { transform: translateX(-100%); }
+      .right-collapsed .inspector { transform: translateX(100%); }
+      .compare-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .compare-pane { border-right: 0; border-bottom: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <div id="bootError" class="boot-error" role="alert">
+    <article>
+      <h1>3D 引擎加载失败</h1>
+      <p>本页面是单文件版本，需要联网从 CDN 加载 Three.js。请检查网络后刷新页面。</p>
+      <p>如果网络限制了 jsDelivr，请允许访问 <code>cdn.jsdelivr.net</code>。</p>
+    </article>
+  </div>
+
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>3D 坐标变换实验室</h1>
+          <small>RIGHT-HANDED · Z-UP · COLUMN VECTOR</small>
+        </div>
+      </div>
+
+      <button class="icon-button" data-action="toggle-left" title="折叠坐标系栏">☰</button>
+
+      <div id="viewSwitch" class="segmented" aria-label="实验模式">
+        <button class="active" data-action="set-view" data-view="lab">坐标实验</button>
+        <button data-action="set-view" data-view="compare">顺序对比</button>
+      </div>
+
+      <div class="top-spacer"></div>
+
+      <select id="presetSelect" class="top-select" aria-label="预设案例">
+        <option value="fixed">预设：固定点观察</option>
+        <option value="attached">预设：点随坐标系</option>
+        <option value="hierarchy">预设：A → B → C</option>
+        <option value="noncommute">预设：变换非交换性</option>
+      </select>
+      <button class="icon-button" data-action="reset-view" title="复位视角">⌂</button>
+      <button class="icon-button" data-action="reset-lab" title="重置当前预设">↺</button>
+      <button class="icon-button" data-action="open-help" title="使用说明">?</button>
+      <button class="icon-button" data-action="toggle-right" title="折叠检查器">◫</button>
+    </header>
+
+    <div id="workspace" class="workspace">
+      <aside class="sidebar" aria-label="对象与坐标系列表">
+        <div class="scroll">
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>坐标系</h2>
+              <button class="tiny-button" data-action="add-frame">+ 添加</button>
+            </div>
+            <div class="switch-row" style="margin-bottom:10px">
+              <span>父子层级模式</span>
+              <label class="switch" title="开启后可把局部坐标系挂到另一个坐标系">
+                <input id="hierarchyMode" type="checkbox" />
+                <span></span>
+              </label>
+            </div>
+            <ul id="frameList" class="frame-list"></ul>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>空间点</h2>
+              <button class="tiny-button" data-action="select-point">编辑点</button>
+            </div>
+            <div id="pointCard" class="point-card"></div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head"><h2>轨迹</h2></div>
+            <div class="switch-row">
+              <span>记录当前编辑对象</span>
+              <label class="switch">
+                <input id="trailEnabled" type="checkbox" checked />
+                <span></span>
+              </label>
+            </div>
+            <button class="tiny-button" data-action="clear-trail" style="width:100%;margin-top:9px">清除轨迹</button>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head"><h2>轴颜色</h2></div>
+            <div class="legend">
+              <span><i class="axis-swatch" style="background:var(--x)"></i>X</span>
+              <span><i class="axis-swatch" style="background:var(--y)"></i>Y</span>
+              <span><i class="axis-swatch" style="background:var(--z)"></i>Z ↑</span>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <section id="labView" class="view active">
+          <div id="mainCanvas" class="canvas-host">
+            <div class="hud hud-top-left">
+              <div id="hudSelection" class="hud-chip">编辑：—</div>
+              <div id="hudChain" class="hud-chip">World</div>
+            </div>
+            <div class="hud hud-top-right">
+              <div id="hudPoint" class="hud-chip">Pᴡ = (—)</div>
+            </div>
+            <div class="hud hud-bottom-left">
+              <div class="hud-help">左键旋转视角 · 右键平移 · 滚轮缩放 · 点击坐标轴或点可选择</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="compareView" class="view">
+          <div class="compare-grid">
+            <div class="compare-pane">
+              <div class="compare-title">
+                <div>
+                  <h2>先旋转，后平移</h2>
+                  <p>p′ = T · R · p</p>
+                </div>
+                <span class="order-badge">TR</span>
+              </div>
+              <div id="compareLeftCanvas" class="canvas-host"></div>
+              <div id="compareLeftResult" class="compare-result">结果：—</div>
+            </div>
+            <div class="compare-pane">
+              <div class="compare-title">
+                <div>
+                  <h2>先平移，后旋转</h2>
+                  <p>p′ = R · T · p</p>
+                </div>
+                <span class="order-badge">RT</span>
+              </div>
+              <div id="compareRightCanvas" class="canvas-host"></div>
+              <div id="compareRightResult" class="compare-result">结果：—</div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="inspector" aria-label="数据检查器">
+        <nav id="inspectorTabs" class="inspector-tabs">
+          <button class="active" data-action="set-tab" data-tab="transform">位姿</button>
+          <button data-action="set-tab" data-tab="coordinates">坐标</button>
+          <button data-action="set-tab" data-tab="matrix">矩阵</button>
+          <button data-action="set-tab" data-tab="rotation">旋转</button>
+          <button data-action="set-tab" data-tab="formula">推导</button>
+        </nav>
+        <div class="inspector-body">
+          <section id="panel-transform" class="tab-panel active"></section>
+          <section id="panel-coordinates" class="tab-panel"></section>
+          <section id="panel-matrix" class="tab-panel"></section>
+          <section id="panel-rotation" class="tab-panel"></section>
+          <section id="panel-formula" class="tab-panel"></section>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="statusbar">
+      <span id="statusText" class="status ok">引擎就绪</span>
+      <span>右手系</span>
+      <span>Z-up</span>
+      <span>列向量</span>
+      <span class="status-spacer"></span>
+      <span>单位：位置 u · 角度 °</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <article class="modal">
+      <header class="modal-head">
+        <h2 id="helpTitle">如何使用实验室</h2>
+        <button class="icon-button" data-action="close-help" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body">
+        <h3>直接操作</h3>
+        <ul>
+          <li>点击场景中的点或坐标轴进行选择；彩色控制柄用于平移或旋转。</li>
+          <li><kbd>W</kbd> 切换平移，<kbd>E</kbd> 切换旋转，<kbd>Q</kbd> 切换世界轴/局部轴，<kbd>F</kbd> 聚焦当前对象。</li>
+          <li>右侧数值输入适合精确实验；拖动滑块适合观察连续变化。</li>
+        </ul>
+        <h3>坐标记号</h3>
+        <p><sup>W</sup>T<sub>A</sub> 把 A 坐标系中的列向量转换到 World：p<sub>W</sub> = <sup>W</sup>T<sub>A</sub>p<sub>A</sub>。同一个几何点换到 A 中表达时，需要使用逆矩阵。</p>
+        <h3>主动与被动</h3>
+        <p>主动变换会移动几何对象；被动变换不移动点，只更换描述该点的坐标基。二者使用互逆的矩阵。页面“推导”标签会代入当前实时数值。</p>
+        <h3>旋转顺序</h3>
+        <p>欧拉角按局部轴（内禀旋转）解释。页面内部始终以单位四元数保存姿态，改变欧拉顺序只改变同一姿态的参数表达。</p>
+      </div>
+    </article>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" onerror="window.__threeLoadFailed=true"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" onerror="window.__threeLoadFailed=true"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js" onerror="window.__threeLoadFailed=true"></script>
+  <script>
+  (() => {
+    "use strict";
+
+    if (window.__threeLoadFailed || !window.THREE || !THREE.OrbitControls || !THREE.TransformControls) {
+      document.getElementById("bootError").classList.add("show");
+      document.getElementById("app").style.display = "none";
+      return;
+    }
+
+    window.addEventListener("error", event => {
+      const status = document.getElementById("statusText");
+      if (!status) return;
+      status.classList.remove("ok");
+      status.textContent = `运行错误：${event.message}`;
+    });
+
+    const defaultUp = THREE.Object3D.DEFAULT_UP || THREE.Object3D.DefaultUp;
+    if (defaultUp) defaultUp.set(0, 0, 1);
+
+    const AXIS = {
+      x: { color: "#ff626d", hex: 0xff626d, vector: new THREE.Vector3(1, 0, 0) },
+      y: { color: "#54d98c", hex: 0x54d98c, vector: new THREE.Vector3(0, 1, 0) },
+      z: { color: "#63a6ff", hex: 0x63a6ff, vector: new THREE.Vector3(0, 0, 1) }
+    };
+    const FRAME_COLORS = ["#55d6be", "#ffc857", "#be8cff", "#ff8e72", "#71d5ff", "#b6df65", "#f082bd", "#89a8ff"];
+    const EULER_ORDERS = ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"];
+    const DEG = 180 / Math.PI;
+    const RAD = Math.PI / 180;
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const deepClone = value => JSON.parse(JSON.stringify(value));
+
+    function cleanNumber(value, digits = 3) {
+      if (!Number.isFinite(value)) return "—";
+      const n = Math.abs(value) < Math.pow(10, -digits) / 2 ? 0 : value;
+      return n.toFixed(digits);
+    }
+
+    function shortNumber(value, digits = 3) {
+      if (!Number.isFinite(value)) return "—";
+      const n = Math.abs(value) < 1e-10 ? 0 : value;
+      return Number(n.toFixed(digits)).toString();
+    }
+
+    function vectorText(vector, digits = 3) {
+      return `(${cleanNumber(vector.x, digits)}, ${cleanNumber(vector.y, digits)}, ${cleanNumber(vector.z, digits)})`;
+    }
+
+    function quaternionFromEulerDegrees(values, order = "ZYX") {
+      const e = new THREE.Euler(values[0] * RAD, values[1] * RAD, values[2] * RAD, order);
+      return new THREE.Quaternion().setFromEuler(e).normalize();
+    }
+
+    function quaternionArray(q) {
+      return [q.x, q.y, q.z, q.w];
+    }
+
+    function quaternionFromArray(values) {
+      const q = new THREE.Quaternion(values[0], values[1], values[2], values[3]);
+      if (q.lengthSq() < 1e-12) q.identity();
+      return q.normalize();
+    }
+
+    function eulerDegreesFromQuaternion(q, order = "ZYX") {
+      const e = new THREE.Euler().setFromQuaternion(q, order);
+      return [e.x * DEG, e.y * DEG, e.z * DEG];
+    }
+
+    function axisAngleFromQuaternion(source) {
+      const q = source.clone().normalize();
+      if (q.w > 1) q.normalize();
+      const angle = 2 * Math.acos(clamp(q.w, -1, 1));
+      const s = Math.sqrt(Math.max(0, 1 - q.w * q.w));
+      const axis = s < 1e-6
+        ? new THREE.Vector3(1, 0, 0)
+        : new THREE.Vector3(q.x / s, q.y / s, q.z / s).normalize();
+      return { axis, angle };
+    }
+
+    function matrixRows(matrix) {
+      const e = matrix.elements;
+      return [
+        e[0], e[4], e[8], e[12],
+        e[1], e[5], e[9], e[13],
+        e[2], e[6], e[10], e[14],
+        e[3], e[7], e[11], e[15]
+      ];
+    }
+
+    function matrixGrid(matrix, attributes = "") {
+      return `<div class="matrix-grid" ${attributes}>${matrixRows(matrix).map(v => `<span>${cleanNumber(v)}</span>`).join("")}</div>`;
+    }
+
+    function matrix3Rows(matrix) {
+      const e = matrix.elements;
+      return [
+        e[0], e[4], e[8],
+        e[1], e[5], e[9],
+        e[2], e[6], e[10]
+      ];
+    }
+
+    function matrix3Grid(matrix, attributes = "") {
+      return `<div class="matrix-grid matrix-3" ${attributes}>${matrix3Rows(matrix).map(v => `<span>${cleanNumber(v)}</span>`).join("")}</div>`;
+    }
+
+    function matrixCard(title, notation, matrix, note = "") {
+      return `
+        <article class="matrix-card">
+          <div class="matrix-head"><h3>${title}</h3><span>${notation}</span></div>
+          ${matrixGrid(matrix)}
+          ${note ? `<div class="matrix-note">${note}</div>` : ""}
+        </article>`;
+    }
+
+    function matrix3Card(title, notation, matrix, note = "") {
+      return `
+        <article class="matrix-card">
+          <div class="matrix-head"><h3>${title}</h3><span>${notation}</span></div>
+          ${matrix3Grid(matrix)}
+          ${note ? `<div class="matrix-note">${note}</div>` : ""}
+        </article>`;
+    }
+
+    function frameNotation(name, from = "W") {
+      return `<sup>${from}</sup>T<sub>${name}</sub>`;
+    }
+
+    function vectorColumnText(v) {
+      return `[${cleanNumber(v.x)}, ${cleanNumber(v.y)}, ${cleanNumber(v.z)}, 1]ᵀ`;
+    }
+
+    function disposeObject(root) {
+      root.traverse(object => {
+        if (object.geometry) object.geometry.dispose();
+        if (object.material) {
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => {
+            if (material.map) material.map.dispose();
+            material.dispose();
+          });
+        }
+      });
+    }
+
+    function makeTextSprite(text, color = "#dce5ee", background = "rgba(8,11,15,.82)", fontSize = 32) {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      context.font = `600 ${fontSize}px Inter, Microsoft YaHei, sans-serif`;
+      const width = Math.ceil(context.measureText(text).width + 30);
+      const height = Math.ceil(fontSize + 20);
+      canvas.width = width * 2;
+      canvas.height = height * 2;
+      context.scale(2, 2);
+      context.font = `600 ${fontSize}px Inter, Microsoft YaHei, sans-serif`;
+      context.fillStyle = background;
+      context.beginPath();
+      context.rect(0, 0, width, height);
+      context.fill();
+      context.fillStyle = color;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(text, width / 2, height / 2 + 1);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearFilter;
+      texture.generateMipmaps = false;
+      const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(material);
+      const scale = 0.0053;
+      sprite.scale.set(width * scale, height * scale, 1);
+      sprite.renderOrder = 20;
+      return sprite;
+    }
+
+    function makeCoordinateAxes(size = 1.35, name = "", world = false, accent = "#55d6be") {
+      const group = new THREE.Group();
+      group.name = `axes-${name || "world"}`;
+
+      ["x", "y", "z"].forEach(key => {
+        const spec = AXIS[key];
+        const arrow = new THREE.ArrowHelper(spec.vector, new THREE.Vector3(), size, spec.hex, size * .16, size * .085);
+        arrow.line.material.transparent = true;
+        arrow.line.material.opacity = world ? .92 : .86;
+        arrow.cone.material.transparent = true;
+        arrow.cone.material.opacity = world ? .95 : .9;
+        group.add(arrow);
+
+        const label = makeTextSprite(key.toUpperCase(), spec.color, "rgba(7,10,13,.7)", 28);
+        label.position.copy(spec.vector).multiplyScalar(size + .18);
+        label.scale.multiplyScalar(.72);
+        group.add(label);
+      });
+
+      const origin = new THREE.Mesh(
+        new THREE.SphereGeometry(world ? .07 : .085, 18, 12),
+        new THREE.MeshBasicMaterial({ color: world ? 0xe4ebf2 : new THREE.Color(accent) })
+      );
+      group.add(origin);
+
+      if (name) {
+        const nameLabel = makeTextSprite(name, accent, "rgba(8,11,15,.9)", 29);
+        nameLabel.position.set(.12, .12, .22);
+        nameLabel.scale.multiplyScalar(.8);
+        group.add(nameLabel);
+      }
+
+      return group;
+    }
+
+    function makeSelectionRing(color) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(.19, .025, 8, 32),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: .95, depthTest: false })
+      );
+      ring.renderOrder = 15;
+      ring.visible = false;
+      return ring;
+    }
+
+    function addLights(scene) {
+      scene.add(new THREE.HemisphereLight(0xb9d7ff, 0x18202a, .72));
+      const key = new THREE.DirectionalLight(0xffffff, .65);
+      key.position.set(6, -8, 11);
+      scene.add(key);
+    }
+
+    function addWorldEnvironment(scene, size = 20) {
+      const grid = new THREE.GridHelper(size, 20, 0x31404d, 0x1b232b);
+      grid.rotation.x = Math.PI / 2;
+      grid.position.z = -.002;
+      grid.material.transparent = true;
+      grid.material.opacity = .6;
+      scene.add(grid);
+
+      const axes = makeCoordinateAxes(1.75, "World", true, "#dce5ee");
+      axes.userData.isWorldAxes = true;
+      scene.add(axes);
+      return { grid, axes };
+    }
+
+    const MAX_PIXEL_RATIO = 1.25;
+    const MAX_RENDER_PIXELS = 2100000;
+
+    function preferredPixelRatio(width, height, interacting = false) {
+      const nativeRatio = window.devicePixelRatio || 1;
+      const budgetRatio = Math.sqrt(MAX_RENDER_PIXELS / Math.max(1, width * height));
+      const qualityCap = interacting ? 1 : MAX_PIXEL_RATIO;
+      return Math.max(.85, Math.min(nativeRatio, qualityCap, budgetRatio));
+    }
+
+    function setBundleInteraction(bundle, active) {
+      clearTimeout(bundle.qualityTimer);
+      if (active) {
+        bundle.interacting = true;
+        resizeBundle(bundle);
+        return;
+      }
+      bundle.qualityTimer = setTimeout(() => {
+        bundle.interacting = false;
+        resizeBundle(bundle);
+      }, 180);
+    }
+
+    function createSceneBundle(host, options = {}) {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090b0e);
+      const camera = new THREE.PerspectiveCamera(42, 1, .05, 250);
+      camera.up.set(0, 0, 1);
+      camera.position.set(8.5, -10.5, 7.5);
+      camera.lookAt(0, 0, .8);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance"
+      });
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.setClearColor(0x090b0e, 1);
+      host.insertBefore(renderer.domElement, host.firstChild);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0, .8);
+      controls.enableDamping = true;
+      controls.dampingFactor = .08;
+      controls.screenSpacePanning = true;
+      controls.minDistance = 2;
+      controls.maxDistance = 45;
+      controls.update();
+
+      addLights(scene);
+      addWorldEnvironment(scene, options.gridSize || 20);
+
+      const bundle = {
+        host, scene, camera, renderer, controls,
+        width: 0, height: 0, pixelRatio: 0,
+        needsRender: true, interacting: false, qualityTimer: null
+      };
+      controls.addEventListener("change", () => { bundle.needsRender = true; });
+      controls.addEventListener("start", () => setBundleInteraction(bundle, true));
+      controls.addEventListener("end", () => setBundleInteraction(bundle, false));
+      const observer = new ResizeObserver(() => resizeBundle(bundle));
+      observer.observe(host);
+      bundle.observer = observer;
+      resizeBundle(bundle);
+      return bundle;
+    }
+
+    function resizeBundle(bundle) {
+      const width = Math.floor(bundle.host.clientWidth);
+      const height = Math.floor(bundle.host.clientHeight);
+      if (width < 2 || height < 2) return;
+      const pixelRatio = preferredPixelRatio(width, height, bundle.interacting);
+      if (
+        width === bundle.width &&
+        height === bundle.height &&
+        Math.abs(pixelRatio - bundle.pixelRatio) < .01
+      ) return;
+      bundle.width = width;
+      bundle.height = height;
+      bundle.pixelRatio = pixelRatio;
+      bundle.renderer.setPixelRatio(pixelRatio);
+      bundle.renderer.setSize(width, height, false);
+      bundle.camera.aspect = width / height;
+      bundle.camera.updateProjectionMatrix();
+      bundle.needsRender = true;
+    }
+
+    const state = {
+      view: "lab",
+      activeTab: "transform",
+      preset: "fixed",
+      hierarchy: false,
+      frames: [],
+      frameCounter: 0,
+      operationCounter: 0,
+      activeFrameId: null,
+      selectedTarget: { type: "frame", id: null },
+      point: {
+        mode: "fixed",
+        ownerId: null,
+        coordinates: [2.8, 1.8, 2.2]
+      },
+      gizmoMode: "translate",
+      gizmoSpace: "world",
+      trailEnabled: true,
+      trailPoints: [],
+      compare: {
+        point: [1, 0, 0],
+        translation: [1, 0, 0],
+        quaternion: [0, 0, Math.sin(Math.PI / 4), Math.cos(Math.PI / 4)],
+        eulerOrder: "ZYX"
+      },
+      ui: {
+        leftCollapsed: false,
+        rightCollapsed: false
+      }
+    };
+
+    const dom = {
+      workspace: $("#workspace"),
+      labView: $("#labView"),
+      compareView: $("#compareView"),
+      frameList: $("#frameList"),
+      pointCard: $("#pointCard"),
+      hierarchyMode: $("#hierarchyMode"),
+      trailEnabled: $("#trailEnabled"),
+      presetSelect: $("#presetSelect"),
+      hudSelection: $("#hudSelection"),
+      hudChain: $("#hudChain"),
+      hudPoint: $("#hudPoint"),
+      statusText: $("#statusText"),
+      toast: $("#toast"),
+      helpModal: $("#helpModal"),
+      compareLeftResult: $("#compareLeftResult"),
+      compareRightResult: $("#compareRightResult"),
+      panels: {
+        transform: $("#panel-transform"),
+        coordinates: $("#panel-coordinates"),
+        matrix: $("#panel-matrix"),
+        rotation: $("#panel-rotation"),
+        formula: $("#panel-formula")
+      }
+    };
+
+    const mainBundle = createSceneBundle($("#mainCanvas"));
+    const compareLeft = createSceneBundle($("#compareLeftCanvas"), { gridSize: 16 });
+    const compareRight = createSceneBundle($("#compareRightCanvas"), { gridSize: 16 });
+    const frameObjects = new Map();
+    const sequenceVisuals = new Map();
+
+    const pointObject = new THREE.Group();
+    pointObject.name = "Point P";
+    pointObject.userData.pickTarget = { type: "point" };
+    const pointMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(.14, 24, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0xffc857,
+        emissive: 0x624713,
+        emissiveIntensity: .45,
+        roughness: .35,
+        metalness: .05
+      })
+    );
+    pointMesh.userData.pickTarget = { type: "point" };
+    pointObject.add(pointMesh);
+    const pointLabel = makeTextSprite("P", "#ffc857", "rgba(8,11,15,.9)", 30);
+    pointLabel.position.set(.18, .13, .22);
+    pointLabel.scale.multiplyScalar(.8);
+    pointLabel.userData.pickTarget = { type: "point" };
+    pointObject.add(pointLabel);
+    mainBundle.scene.add(pointObject);
+
+    const trailMaterial = new THREE.LineBasicMaterial({ color: 0xffc857, transparent: true, opacity: .8 });
+    const trailGeometry = new THREE.BufferGeometry();
+    const trailLine = new THREE.Line(trailGeometry, trailMaterial);
+    trailLine.frustumCulled = false;
+    mainBundle.scene.add(trailLine);
+
+    const transformControls = new THREE.TransformControls(mainBundle.camera, mainBundle.renderer.domElement);
+    transformControls.setSize(.78);
+    transformControls.setMode(state.gizmoMode);
+    transformControls.setSpace(state.gizmoSpace);
+    mainBundle.scene.add(transformControls);
+    transformControls.addEventListener("change", () => { mainBundle.needsRender = true; });
+    transformControls.addEventListener("dragging-changed", event => {
+      mainBundle.controls.enabled = !event.value;
+      setBundleInteraction(mainBundle, event.value);
+      if (event.value) seedTrajectory();
+    });
+    transformControls.addEventListener("objectChange", () => {
+      syncSelectedFromObject();
+      recordTrajectory();
+      scheduleDerivedRefresh();
+    });
+
+    function createFrameObject(frame) {
+      const object = new THREE.Group();
+      object.name = `Frame ${frame.name}`;
+      object.userData.frameId = frame.id;
+      object.position.fromArray(frame.position);
+      object.quaternion.fromArray(frame.quaternion).normalize();
+
+      const axes = makeCoordinateAxes(1.3, frame.name, false, frame.color);
+      axes.name = "frame-visual";
+      axes.traverse(child => {
+        child.userData.pickTarget = { type: "frame", id: frame.id };
+      });
+      object.add(axes);
+
+      const ring = makeSelectionRing(frame.color);
+      ring.name = "selection-ring";
+      ring.userData.pickTarget = { type: "frame", id: frame.id };
+      object.add(ring);
+      object.userData.selectionRing = ring;
+      return object;
+    }
+
+    function getFrame(id) {
+      return state.frames.find(frame => frame.id === id) || null;
+    }
+
+    function getFrameObject(id) {
+      return frameObjects.get(id) || null;
+    }
+
+    function getActiveFrame() {
+      return getFrame(state.activeFrameId);
+    }
+
+    function getActiveFrameObject() {
+      return getFrameObject(state.activeFrameId);
+    }
+
+    function matrixFromFramePose(frame) {
+      return new THREE.Matrix4().compose(
+        new THREE.Vector3().fromArray(frame.position),
+        quaternionFromArray(frame.quaternion),
+        new THREE.Vector3(1, 1, 1)
+      );
+    }
+
+    function ensureFrameSequenceState(frame) {
+      const pose = matrixFromFramePose(frame).toArray();
+      if (!frame.editMode) frame.editMode = "direct";
+      if (!Array.isArray(frame.sequenceBase) || frame.sequenceBase.length !== 16) frame.sequenceBase = pose.slice();
+      if (!Array.isArray(frame.sequenceOriginal) || frame.sequenceOriginal.length !== 16) frame.sequenceOriginal = pose.slice();
+      if (!Array.isArray(frame.operations)) frame.operations = [];
+      if (typeof frame.showIntermediates !== "boolean") frame.showIntermediates = true;
+      frame.operations.forEach(operation => {
+        if (!operation.id) operation.id = `op-${++state.operationCounter}`;
+        if (!["translation", "rotation"].includes(operation.type)) operation.type = "translation";
+        if (!["x", "y", "z"].includes(operation.axis)) operation.axis = "x";
+        if (!["parent", "local"].includes(operation.basis)) operation.basis = "parent";
+        if (!["cw", "ccw"].includes(operation.direction)) operation.direction = "ccw";
+        if (!Number.isFinite(Number(operation.value))) operation.value = operation.type === "rotation" ? 30 : 1;
+        if (typeof operation.enabled !== "boolean") operation.enabled = true;
+        if (typeof operation.expanded !== "boolean") operation.expanded = false;
+      });
+      return frame;
+    }
+
+    function makeSequenceOperation(type = "translation") {
+      return {
+        id: `op-${++state.operationCounter}`,
+        type,
+        axis: type === "rotation" ? "z" : "x",
+        basis: type === "rotation" ? "local" : "parent",
+        value: type === "rotation" ? 30 : 1,
+        direction: "ccw",
+        enabled: true,
+        expanded: false
+      };
+    }
+
+    function operationSignedValue(operation) {
+      const value = Number(operation.value) || 0;
+      if (operation.type !== "rotation") return value;
+      return Math.abs(value) * (operation.direction === "cw" ? -1 : 1);
+    }
+
+    function operationAxisVector(axis) {
+      return (AXIS[axis]?.vector || AXIS.x.vector).clone();
+    }
+
+    function operationSummary(operation) {
+      const axis = operation.axis.toUpperCase();
+      const basis = operation.basis === "parent" ? "父级轴" : "当前局部轴";
+      if (operation.type === "translation") {
+        const value = Number(operation.value) || 0;
+        return `${basis} ${axis} 平移 ${value >= 0 ? "+" : ""}${shortNumber(value)} u`;
+      }
+      const signed = operationSignedValue(operation);
+      const direction = operation.direction === "cw" ? "顺时针" : "逆时针";
+      return `${basis} ${axis} ${direction} ${shortNumber(Math.abs(Number(operation.value) || 0))}° = R${axis.toLowerCase()}(${signed >= 0 ? "+" : ""}${shortNumber(signed)}°)`;
+    }
+
+    function evaluateTransformSequence(frame) {
+      ensureFrameSequenceState(frame);
+      const baseMatrix = new THREE.Matrix4().fromArray(frame.sequenceBase);
+      let cumulative = baseMatrix.clone();
+      const steps = frame.operations.map((operation, index) => {
+        const previousMatrix = cumulative.clone();
+        const axis = operationAxisVector(operation.axis);
+        const rotationMatrix = new THREE.Matrix4();
+        let deltaMatrix;
+
+        if (operation.type === "rotation") {
+          rotationMatrix.makeRotationAxis(axis, operationSignedValue(operation) * RAD);
+          if (operation.basis === "parent") {
+            const origin = new THREE.Vector3().setFromMatrixPosition(previousMatrix);
+            deltaMatrix = new THREE.Matrix4()
+              .makeTranslation(origin.x, origin.y, origin.z)
+              .multiply(rotationMatrix)
+              .multiply(new THREE.Matrix4().makeTranslation(-origin.x, -origin.y, -origin.z));
+          } else {
+            deltaMatrix = rotationMatrix.clone();
+          }
+        } else {
+          const offset = axis.multiplyScalar(Number(operation.value) || 0);
+          deltaMatrix = new THREE.Matrix4().makeTranslation(offset.x, offset.y, offset.z);
+        }
+
+        const multiplyOnLeft = operation.basis === "parent";
+        const appliedMatrix = multiplyOnLeft
+          ? deltaMatrix.clone().multiply(previousMatrix)
+          : previousMatrix.clone().multiply(deltaMatrix);
+        if (operation.enabled) cumulative = appliedMatrix;
+
+        return {
+          index,
+          operation,
+          signedValue: operationSignedValue(operation),
+          rotationMatrix: rotationMatrix.clone(),
+          deltaMatrix: deltaMatrix.clone(),
+          previousMatrix,
+          appliedMatrix,
+          cumulativeMatrix: cumulative.clone(),
+          multiplyOnLeft,
+          formula: operation.enabled
+            ? `M${index + 1} = ${multiplyOnLeft ? `ΔT${index + 1} · M${index}` : `M${index} · ΔT${index + 1}`}`
+            : `M${index + 1} = M${index}（步骤已停用）`
+        };
+      });
+
+      return {
+        baseMatrix,
+        steps,
+        finalMatrix: cumulative.clone()
+      };
+    }
+
+    function setFramePoseFromMatrix(frame, matrix) {
+      const position = new THREE.Vector3();
+      const quaternion = new THREE.Quaternion();
+      const scale = new THREE.Vector3();
+      matrix.decompose(position, quaternion, scale);
+      quaternion.normalize();
+      frame.position = position.toArray();
+      frame.quaternion = quaternionArray(quaternion);
+      const object = getFrameObject(frame.id);
+      if (object) {
+        object.position.copy(position);
+        object.quaternion.copy(quaternion);
+        object.scale.set(1, 1, 1);
+        object.updateMatrix();
+        object.matrixWorldNeedsUpdate = true;
+      }
+    }
+
+    function applySequencePose(frame, evaluation = evaluateTransformSequence(frame)) {
+      if (!frame || frame.editMode !== "sequence") return evaluation;
+      setFramePoseFromMatrix(frame, evaluation.finalMatrix);
+      mainBundle.scene.updateMatrixWorld(true);
+      syncSequenceVisuals(frame, evaluation);
+      mainBundle.needsRender = true;
+      return evaluation;
+    }
+
+    function hasUnbakedSequence(frame) {
+      return Boolean(frame && frame.editMode === "sequence" && frame.operations.length);
+    }
+
+    function syncFrameFromObject(frame) {
+      const object = getFrameObject(frame.id);
+      if (!object) return;
+      frame.position = object.position.toArray();
+      frame.quaternion = quaternionArray(object.quaternion.normalize());
+    }
+
+    function syncSelectedFromObject() {
+      if (state.selectedTarget.type === "frame") {
+        const frame = getFrame(state.selectedTarget.id);
+        if (frame) syncFrameFromObject(frame);
+      } else {
+        state.point.coordinates = pointObject.position.toArray();
+      }
+      mainBundle.scene.updateMatrixWorld(true);
+    }
+
+    function frameDepth(frame) {
+      let depth = 0;
+      let current = frame;
+      const seen = new Set();
+      while (current && current.parentId && current.parentId !== "world" && !seen.has(current.id)) {
+        seen.add(current.id);
+        depth += 1;
+        current = getFrame(current.parentId);
+      }
+      return depth;
+    }
+
+    function frameChain(frameId) {
+      const names = [];
+      let current = getFrame(frameId);
+      const seen = new Set();
+      while (current && !seen.has(current.id)) {
+        seen.add(current.id);
+        names.unshift(current.name);
+        current = current.parentId === "world" ? null : getFrame(current.parentId);
+      }
+      names.unshift("World");
+      return names;
+    }
+
+    function descendantIds(frameId) {
+      const result = new Set();
+      const visit = id => {
+        state.frames.filter(frame => frame.parentId === id).forEach(child => {
+          if (!result.has(child.id)) {
+            result.add(child.id);
+            visit(child.id);
+          }
+        });
+      };
+      visit(frameId);
+      return result;
+    }
+
+    function nextFrameName() {
+      const used = new Set(state.frames.map(frame => frame.name));
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      for (const letter of alphabet) if (!used.has(letter)) return letter;
+      let index = 1;
+      while (used.has(`F${index}`)) index += 1;
+      return `F${index}`;
+    }
+
+    function makeFrameSpec(name, parentId, position, euler, order = "ZYX", colorIndex = 0) {
+      const id = `frame-${name.toLowerCase()}-${++state.frameCounter}`;
+      const q = quaternionFromEulerDegrees(euler, order);
+      const pose = new THREE.Matrix4().compose(
+        new THREE.Vector3().fromArray(position),
+        q,
+        new THREE.Vector3(1, 1, 1)
+      ).toArray();
+      return {
+        id,
+        name,
+        parentId,
+        position: position.slice(),
+        quaternion: quaternionArray(q),
+        eulerOrder: order,
+        color: FRAME_COLORS[colorIndex % FRAME_COLORS.length],
+        editMode: "direct",
+        sequenceBase: pose.slice(),
+        sequenceOriginal: pose.slice(),
+        operations: [],
+        showIntermediates: true
+      };
+    }
+
+    function makeIntermediateAxes(index, color) {
+      const axes = makeCoordinateAxes(.88, index === 0 ? "M₀" : `M${index}`, false, color);
+      axes.name = `sequence-stage-${index}`;
+      axes.matrixAutoUpdate = false;
+      axes.traverse(object => {
+        if (!object.material) return;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(material => {
+          material.transparent = true;
+          material.opacity = index === 0 ? .16 : .24;
+          material.depthWrite = false;
+        });
+      });
+      return axes;
+    }
+
+    function removeSequenceVisuals(frameId) {
+      const entry = sequenceVisuals.get(frameId);
+      if (!entry) return;
+      if (entry.container.parent) entry.container.parent.remove(entry.container);
+      disposeObject(entry.container);
+      sequenceVisuals.delete(frameId);
+    }
+
+    function clearSequenceVisuals() {
+      Array.from(sequenceVisuals.keys()).forEach(removeSequenceVisuals);
+    }
+
+    function syncSequenceVisuals(frame, evaluation = evaluateTransformSequence(frame)) {
+      let entry = sequenceVisuals.get(frame.id);
+      const parent = frame.parentId === "world" ? mainBundle.scene : getFrameObject(frame.parentId);
+      if (!parent) return;
+      if (!entry) {
+        const container = new THREE.Group();
+        container.name = `sequence-visuals-${frame.id}`;
+        entry = { container, stages: [] };
+        sequenceVisuals.set(frame.id, entry);
+      }
+      if (entry.container.parent !== parent) {
+        if (entry.container.parent) entry.container.parent.remove(entry.container);
+        parent.add(entry.container);
+      }
+
+      const matrices = [
+        evaluation.baseMatrix,
+        ...evaluation.steps.map(step => step.cumulativeMatrix)
+      ];
+      while (entry.stages.length < matrices.length) {
+        const stage = makeIntermediateAxes(entry.stages.length, frame.color);
+        entry.stages.push(stage);
+        entry.container.add(stage);
+      }
+      entry.container.visible = frame.editMode === "sequence" && frame.showIntermediates && frame.operations.length > 0;
+      entry.stages.forEach((stage, index) => {
+        stage.visible = index < matrices.length && (index === 0 || frame.operations[index - 1]?.enabled);
+        if (index < matrices.length) {
+          stage.matrix.copy(matrices[index]);
+          stage.matrixWorldNeedsUpdate = true;
+        }
+      });
+      mainBundle.needsRender = true;
+    }
+
+    function clearFrameObjects() {
+      transformControls.detach();
+      clearSequenceVisuals();
+      mainBundle.scene.updateMatrixWorld(true);
+      if (pointObject.parent && pointObject.parent !== mainBundle.scene) {
+        mainBundle.scene.attach(pointObject);
+      }
+      for (const object of frameObjects.values()) {
+        if (object.parent !== mainBundle.scene) mainBundle.scene.attach(object);
+      }
+      for (const object of frameObjects.values()) {
+        if (object.parent) object.parent.remove(object);
+        disposeObject(object);
+      }
+      frameObjects.clear();
+    }
+
+    function rebuildFrameObjects() {
+      clearFrameObjects();
+      state.frames.forEach(frame => {
+        ensureFrameSequenceState(frame);
+        const object = createFrameObject(frame);
+        frameObjects.set(frame.id, object);
+        mainBundle.scene.add(object);
+      });
+      state.frames.forEach(frame => {
+        const object = getFrameObject(frame.id);
+        const parent = frame.parentId === "world" ? mainBundle.scene : getFrameObject(frame.parentId);
+        (parent || mainBundle.scene).add(object);
+        object.position.fromArray(frame.position);
+        object.quaternion.fromArray(frame.quaternion).normalize();
+      });
+      state.frames.forEach(frame => {
+        if (frame.editMode === "sequence") applySequencePose(frame);
+      });
+      placePointFromState();
+      mainBundle.scene.updateMatrixWorld(true);
+      updateSelection();
+    }
+
+    function placePointFromState() {
+      const owner = state.point.mode === "attached" ? getFrameObject(state.point.ownerId) : null;
+      (owner || mainBundle.scene).add(pointObject);
+      pointObject.position.fromArray(state.point.coordinates);
+      pointObject.quaternion.identity();
+      pointObject.scale.set(1, 1, 1);
+    }
+
+    function addFrame() {
+      if (state.frames.length >= 12) {
+        showToast("为保持画面清晰，最多创建 12 个坐标系");
+        return;
+      }
+      const name = nextFrameName();
+      const parentId = state.hierarchy && state.activeFrameId ? state.activeFrameId : "world";
+      const position = parentId === "world"
+        ? [1 + state.frames.length * .35, -.6 + state.frames.length * .25, .8]
+        : [1.5, 0, .6];
+      const frame = makeFrameSpec(name, parentId, position, [0, 0, 0], "ZYX", state.frames.length);
+      state.frames.push(frame);
+      const object = createFrameObject(frame);
+      frameObjects.set(frame.id, object);
+      const parent = parentId === "world" ? mainBundle.scene : getFrameObject(parentId);
+      (parent || mainBundle.scene).add(object);
+      selectTarget({ type: "frame", id: frame.id });
+      renderAllUI();
+      showToast(`已添加坐标系 ${name}`);
+    }
+
+    function enterSequenceMode(frame, baseMode = "current") {
+      const object = getFrameObject(frame.id);
+      if (!frame || !object || frame.editMode === "sequence") return;
+      object.updateMatrix();
+      const current = object.matrix.clone();
+      frame.editMode = "sequence";
+      frame.sequenceOriginal = current.toArray();
+      frame.sequenceBase = (baseMode === "identity" ? new THREE.Matrix4() : current).toArray();
+      frame.operations = [];
+      frame.showIntermediates = true;
+      applySequencePose(frame);
+      updateSelection();
+      clearTrajectory();
+      seedTrajectory();
+      renderAllUI();
+      showToast(baseMode === "identity" ? "已从单位矩阵开始步骤序列" : "已将当前局部位姿捕获为 M₀");
+    }
+
+    function cancelSequenceMode(frame) {
+      if (!frame || frame.editMode !== "sequence") return;
+      const original = new THREE.Matrix4().fromArray(frame.sequenceOriginal);
+      setFramePoseFromMatrix(frame, original);
+      frame.editMode = "direct";
+      frame.operations = [];
+      frame.sequenceBase = original.toArray();
+      removeSequenceVisuals(frame.id);
+      mainBundle.scene.updateMatrixWorld(true);
+      updateSelection();
+      clearTrajectory();
+      seedTrajectory();
+      renderAllUI();
+      showToast("已取消步骤序列并恢复进入前位姿");
+    }
+
+    function bakeSequenceMode(frame) {
+      if (!frame || frame.editMode !== "sequence") return;
+      const finalMatrix = evaluateTransformSequence(frame).finalMatrix;
+      setFramePoseFromMatrix(frame, finalMatrix);
+      frame.editMode = "direct";
+      frame.operations = [];
+      frame.sequenceBase = finalMatrix.toArray();
+      frame.sequenceOriginal = finalMatrix.toArray();
+      removeSequenceVisuals(frame.id);
+      mainBundle.scene.updateMatrixWorld(true);
+      updateSelection();
+      clearTrajectory();
+      seedTrajectory();
+      renderAllUI();
+      showToast("已将步骤结果应用为直接位姿，可继续用控制柄编辑");
+    }
+
+    function refreshSequenceMutation(frame, rerender = true) {
+      const evaluation = applySequencePose(frame);
+      recordTrajectory();
+      renderPointCard();
+      renderHUD();
+      if (rerender) renderActiveInspectorPanel();
+      else refreshSequenceReadouts(frame, evaluation);
+      mainBundle.needsRender = true;
+      return evaluation;
+    }
+
+    function addSequenceOperation(frame, type) {
+      if (!frame || frame.editMode !== "sequence") return;
+      frame.operations.push(makeSequenceOperation(type));
+      refreshSequenceMutation(frame);
+      renderFrameList();
+    }
+
+    function copySequenceOperation(frame, operationId) {
+      const index = frame?.operations.findIndex(operation => operation.id === operationId) ?? -1;
+      if (index < 0) return;
+      const copy = { ...frame.operations[index], id: `op-${++state.operationCounter}`, expanded: false };
+      frame.operations.splice(index + 1, 0, copy);
+      refreshSequenceMutation(frame);
+      renderFrameList();
+    }
+
+    function moveSequenceOperation(frame, operationId, direction) {
+      const index = frame?.operations.findIndex(operation => operation.id === operationId) ?? -1;
+      const next = index + direction;
+      if (index < 0 || next < 0 || next >= frame.operations.length) return;
+      [frame.operations[index], frame.operations[next]] = [frame.operations[next], frame.operations[index]];
+      refreshSequenceMutation(frame);
+    }
+
+    function deleteSequenceOperation(frame, operationId) {
+      if (!frame) return;
+      frame.operations = frame.operations.filter(operation => operation.id !== operationId);
+      refreshSequenceMutation(frame);
+      renderFrameList();
+    }
+
+    function resetSequenceBase(frame) {
+      if (!frame || frame.editMode !== "sequence") return;
+      frame.sequenceBase = new THREE.Matrix4().toArray();
+      refreshSequenceMutation(frame);
+      showToast("基础矩阵 M₀ 已重置为单位矩阵");
+    }
+
+    function rebaseEmptySequenceToCurrent(frame) {
+      if (!frame || frame.editMode !== "sequence" || frame.operations.length) return;
+      const pose = matrixFromFramePose(frame).toArray();
+      frame.sequenceBase = pose.slice();
+      frame.sequenceOriginal = pose.slice();
+    }
+
+    function deleteFrame(id) {
+      const frame = getFrame(id);
+      const object = getFrameObject(id);
+      if (!frame || !object) return;
+
+      const protectedFrame = [frame, ...state.frames.filter(item => descendantIds(id).has(item.id))]
+        .find(hasUnbakedSequence);
+      if (protectedFrame) {
+        showToast(`${protectedFrame.name} 有未应用步骤，请先应用步骤结果或取消序列`);
+        return;
+      }
+
+      mainBundle.scene.updateMatrixWorld(true);
+      state.frames.filter(item => item.parentId === id).forEach(child => {
+        const childObject = getFrameObject(child.id);
+        mainBundle.scene.attach(childObject);
+        child.parentId = "world";
+        syncFrameFromObject(child);
+        rebaseEmptySequenceToCurrent(child);
+        if (child.editMode === "sequence") syncSequenceVisuals(child);
+      });
+
+      if (state.point.mode === "attached" && state.point.ownerId === id) {
+        const worldPosition = pointObject.getWorldPosition(new THREE.Vector3());
+        mainBundle.scene.attach(pointObject);
+        pointObject.position.copy(worldPosition);
+        state.point.mode = "fixed";
+        state.point.ownerId = state.frames.find(item => item.id !== id)?.id || null;
+        state.point.coordinates = pointObject.position.toArray();
+        showToast("绑定坐标系被删除，点 P 已改为世界固定");
+      }
+
+      transformControls.detach();
+      removeSequenceVisuals(id);
+      if (object.parent) object.parent.remove(object);
+      disposeObject(object);
+      frameObjects.delete(id);
+      state.frames = state.frames.filter(item => item.id !== id);
+
+      if (state.activeFrameId === id) state.activeFrameId = state.frames[0]?.id || null;
+      if (state.selectedTarget.type === "frame" && state.selectedTarget.id === id) {
+        state.selectedTarget = state.activeFrameId
+          ? { type: "frame", id: state.activeFrameId }
+          : { type: "point" };
+      }
+      updateSelection();
+      clearTrajectory();
+      renderAllUI();
+    }
+
+    function reparentFrame(frameId, newParentId) {
+      const frame = getFrame(frameId);
+      const object = getFrameObject(frameId);
+      if (!frame || !object || frame.parentId === newParentId) return;
+      if (hasUnbakedSequence(frame)) {
+        showToast("该坐标系有未应用步骤，请先应用步骤结果或取消序列");
+        renderTransformPanel();
+        return;
+      }
+      if (newParentId === frameId || descendantIds(frameId).has(newParentId)) {
+        showToast("不能把坐标系挂到自身或其子坐标系");
+        renderTransformPanel();
+        return;
+      }
+      mainBundle.scene.updateMatrixWorld(true);
+      const parent = newParentId === "world" ? mainBundle.scene : getFrameObject(newParentId);
+      (parent || mainBundle.scene).attach(object);
+      frame.parentId = parent ? newParentId : "world";
+      syncFrameFromObject(frame);
+      rebaseEmptySequenceToCurrent(frame);
+      if (frame.editMode === "sequence") syncSequenceVisuals(frame);
+      updateSelection();
+      clearTrajectory();
+      renderAllUI();
+      showToast(`已保持世界位姿并改挂到 ${newParentId === "world" ? "World" : getFrame(newParentId)?.name}`);
+    }
+
+    function setHierarchyMode(enabled) {
+      if (!enabled) {
+        const protectedFrame = state.frames.find(frame => frame.parentId !== "world" && hasUnbakedSequence(frame));
+        if (protectedFrame) {
+          showToast(`${protectedFrame.name} 有未应用步骤，不能解除层级`);
+          renderStaticState();
+          return;
+        }
+      }
+      state.hierarchy = enabled;
+      if (!enabled) {
+        mainBundle.scene.updateMatrixWorld(true);
+        state.frames.forEach(frame => {
+          const object = getFrameObject(frame.id);
+          if (object && object.parent !== mainBundle.scene) {
+            mainBundle.scene.attach(object);
+            frame.parentId = "world";
+            syncFrameFromObject(frame);
+            rebaseEmptySequenceToCurrent(frame);
+            if (frame.editMode === "sequence") syncSequenceVisuals(frame);
+          }
+        });
+        showToast("已切回简单模式；所有坐标系保持世界位姿");
+      }
+      renderAllUI();
+    }
+
+    function switchPointMode(mode) {
+      if (mode === state.point.mode) return;
+      mainBundle.scene.updateMatrixWorld(true);
+      const worldPosition = pointObject.getWorldPosition(new THREE.Vector3());
+
+      if (mode === "attached") {
+        const owner = getFrameObject(state.point.ownerId) || getActiveFrameObject();
+        if (!owner) {
+          showToast("请先创建一个局部坐标系");
+          return;
+        }
+        state.point.ownerId = owner.userData.frameId;
+        owner.attach(pointObject);
+      } else {
+        mainBundle.scene.attach(pointObject);
+      }
+      pointObject.getWorldPosition(new THREE.Vector3());
+      state.point.mode = mode;
+      state.point.coordinates = pointObject.position.toArray();
+      clearTrajectory();
+      renderAllUI();
+    }
+
+    function changePointOwner(ownerId) {
+      const owner = getFrameObject(ownerId);
+      state.point.ownerId = ownerId;
+      if (state.point.mode === "attached" && owner) {
+        mainBundle.scene.updateMatrixWorld(true);
+        owner.attach(pointObject);
+        state.point.coordinates = pointObject.position.toArray();
+        clearTrajectory();
+      }
+      renderAllUI();
+    }
+
+    function selectTarget(target) {
+      state.selectedTarget = target;
+      if (target.type === "frame" && getFrame(target.id)) state.activeFrameId = target.id;
+      if (target.type === "point" && state.gizmoMode === "rotate") state.gizmoMode = "translate";
+      updateSelection();
+      clearTrajectory();
+      seedTrajectory();
+      renderAllUI();
+    }
+
+    function updateSelection() {
+      frameObjects.forEach((object, id) => {
+        const ring = object.userData.selectionRing;
+        if (ring) ring.visible = state.selectedTarget.type === "frame" && state.selectedTarget.id === id;
+      });
+      pointMesh.material.emissiveIntensity = state.selectedTarget.type === "point" ? 1.15 : .45;
+
+      const object = state.selectedTarget.type === "point"
+        ? pointObject
+        : getFrameObject(state.selectedTarget.id);
+      const selectedFrame = state.selectedTarget.type === "frame" ? getFrame(state.selectedTarget.id) : null;
+      if (object && selectedFrame?.editMode !== "sequence") {
+        transformControls.attach(object);
+        transformControls.setMode(state.selectedTarget.type === "point" ? "translate" : state.gizmoMode);
+        transformControls.setSpace(state.gizmoSpace);
+      } else {
+        transformControls.detach();
+      }
+    }
+
+    function selectedWorldPosition() {
+      const object = state.selectedTarget.type === "point"
+        ? pointObject
+        : getFrameObject(state.selectedTarget.id);
+      return object ? object.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+    }
+
+    function clearTrajectory() {
+      state.trailPoints = [];
+      trailGeometry.setFromPoints([]);
+      mainBundle.needsRender = true;
+    }
+
+    function seedTrajectory() {
+      if (!state.trailEnabled) return;
+      mainBundle.scene.updateMatrixWorld(true);
+      state.trailPoints = [selectedWorldPosition()];
+      trailGeometry.setFromPoints(state.trailPoints);
+      mainBundle.needsRender = true;
+    }
+
+    function recordTrajectory() {
+      if (!state.trailEnabled) return;
+      mainBundle.scene.updateMatrixWorld(true);
+      const current = selectedWorldPosition();
+      const previous = state.trailPoints[state.trailPoints.length - 1];
+      if (!previous || previous.distanceToSquared(current) > .0008) {
+        state.trailPoints.push(current);
+        if (state.trailPoints.length > 500) state.trailPoints.shift();
+        trailGeometry.setFromPoints(state.trailPoints);
+        trailGeometry.computeBoundingSphere();
+        mainBundle.needsRender = true;
+      }
+    }
+
+    function pointWorldPosition() {
+      mainBundle.scene.updateMatrixWorld(true);
+      return pointObject.getWorldPosition(new THREE.Vector3());
+    }
+
+    function pointInFrame(frameId) {
+      const world = pointWorldPosition();
+      if (frameId === "world") return world;
+      const object = getFrameObject(frameId);
+      return object ? object.worldToLocal(world.clone()) : world;
+    }
+
+    function getWorldMatrix(frameId) {
+      if (frameId === "world") return new THREE.Matrix4();
+      const object = getFrameObject(frameId);
+      mainBundle.scene.updateMatrixWorld(true);
+      return object ? object.matrixWorld.clone() : new THREE.Matrix4();
+    }
+
+    function focusSelected() {
+      mainBundle.scene.updateMatrixWorld(true);
+      const target = selectedWorldPosition();
+      const offset = mainBundle.camera.position.clone().sub(mainBundle.controls.target);
+      mainBundle.controls.target.copy(target);
+      mainBundle.camera.position.copy(target).add(offset.setLength(Math.max(4.5, Math.min(offset.length(), 11))));
+      mainBundle.controls.update();
+    }
+
+    function resetCamera(bundle = mainBundle) {
+      bundle.camera.position.set(8.5, -10.5, 7.5);
+      bundle.camera.up.set(0, 0, 1);
+      bundle.controls.target.set(0, 0, .8);
+      bundle.controls.update();
+    }
+
+    function makeGhostMaterial(color, opacity) {
+      return new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        depthWrite: false
+      });
+    }
+
+    function makeTransformGlyph(opacity = .8, color = 0x55d6be) {
+      const root = new THREE.Group();
+      const barA = new THREE.Mesh(new THREE.BoxGeometry(1.45, .12, .12), makeGhostMaterial(color, opacity));
+      barA.position.x = .72;
+      const barB = new THREE.Mesh(new THREE.BoxGeometry(.12, .8, .12), makeGhostMaterial(color, opacity));
+      barB.position.set(.06, .38, 0);
+      root.add(barA, barB);
+      const axes = makeCoordinateAxes(.72, "", false, "#55d6be");
+      axes.traverse(object => {
+        if (object.material) {
+          object.material.transparent = true;
+          object.material.opacity = opacity;
+        }
+      });
+      root.add(axes);
+      return root;
+    }
+
+    function setupCompareVisual(bundle, resultColor) {
+      const dynamic = new THREE.Group();
+      bundle.scene.add(dynamic);
+
+      const initialRoot = makeTransformGlyph(.16, 0x8b98a6);
+      dynamic.add(initialRoot);
+
+      const stepRoot = makeTransformGlyph(.28, 0xffc857);
+      stepRoot.matrixAutoUpdate = false;
+      dynamic.add(stepRoot);
+
+      const resultRoot = makeTransformGlyph(.9, resultColor);
+      resultRoot.matrixAutoUpdate = false;
+      dynamic.add(resultRoot);
+
+      const initialPoint = new THREE.Mesh(
+        new THREE.SphereGeometry(.105, 18, 12),
+        makeGhostMaterial(0xa8b3bf, .75)
+      );
+      dynamic.add(initialPoint);
+
+      const stepPoint = new THREE.Mesh(
+        new THREE.SphereGeometry(.115, 18, 12),
+        makeGhostMaterial(0xffc857, .95)
+      );
+      dynamic.add(stepPoint);
+
+      const finalPoint = new THREE.Mesh(
+        new THREE.SphereGeometry(.14, 20, 14),
+        new THREE.MeshStandardMaterial({ color: resultColor, emissive: resultColor, emissiveIntensity: .32 })
+      );
+      resultRoot.add(finalPoint);
+
+      const initialLabel = makeTextSprite("P₀", "#aeb9c5", "rgba(8,11,15,.82)", 25);
+      initialLabel.scale.multiplyScalar(.72);
+      dynamic.add(initialLabel);
+      const stepLabel = makeTextSprite("中间", "#ffc857", "rgba(8,11,15,.82)", 24);
+      stepLabel.scale.multiplyScalar(.68);
+      dynamic.add(stepLabel);
+      const finalLabel = makeTextSprite("结果", resultColor === 0x55d6be ? "#55d6be" : "#63a6ff", "rgba(8,11,15,.82)", 24);
+      finalLabel.scale.multiplyScalar(.68);
+      dynamic.add(finalLabel);
+
+      const path = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: resultColor, transparent: true, opacity: .75 })
+      );
+      dynamic.add(path);
+
+      bundle.compareVisual = {
+        dynamic, initialRoot, stepRoot, resultRoot,
+        initialPoint, stepPoint, finalPoint,
+        initialLabel, stepLabel, finalLabel, path
+      };
+    }
+
+    setupCompareVisual(compareLeft, 0x55d6be);
+    setupCompareVisual(compareRight, 0x63a6ff);
+
+    let syncingCameras = false;
+    function syncCompareCamera(source, target) {
+      if (syncingCameras) return;
+      syncingCameras = true;
+      target.camera.position.copy(source.camera.position);
+      target.camera.quaternion.copy(source.camera.quaternion);
+      target.camera.up.copy(source.camera.up);
+      target.controls.target.copy(source.controls.target);
+      target.controls.update();
+      source.needsRender = true;
+      target.needsRender = true;
+      syncingCameras = false;
+    }
+    compareLeft.controls.addEventListener("change", () => syncCompareCamera(compareLeft, compareRight));
+    compareRight.controls.addEventListener("change", () => syncCompareCamera(compareRight, compareLeft));
+    const setCompareInteraction = active => {
+      setBundleInteraction(compareLeft, active);
+      setBundleInteraction(compareRight, active);
+    };
+    compareLeft.controls.addEventListener("start", () => setCompareInteraction(true));
+    compareLeft.controls.addEventListener("end", () => setCompareInteraction(false));
+    compareRight.controls.addEventListener("start", () => setCompareInteraction(true));
+    compareRight.controls.addEventListener("end", () => setCompareInteraction(false));
+
+    function compareMath() {
+      const point = new THREE.Vector3().fromArray(state.compare.point);
+      const translation = new THREE.Vector3().fromArray(state.compare.translation);
+      const q = quaternionFromArray(state.compare.quaternion);
+      const R = new THREE.Matrix4().makeRotationFromQuaternion(q);
+      const T = new THREE.Matrix4().makeTranslation(translation.x, translation.y, translation.z);
+      const TR = T.clone().multiply(R);
+      const RT = R.clone().multiply(T);
+      const leftStep = point.clone().applyMatrix4(R);
+      const leftResult = point.clone().applyMatrix4(TR);
+      const rightStep = point.clone().add(translation);
+      const rightResult = point.clone().applyMatrix4(RT);
+      return { point, translation, q, R, T, TR, RT, leftStep, leftResult, rightStep, rightResult };
+    }
+
+    function updateCompareVisuals() {
+      const math = compareMath();
+      const apply = (bundle, stepMatrix, resultMatrix, stepPoint, resultPoint) => {
+        const visual = bundle.compareVisual;
+        visual.initialPoint.position.copy(math.point);
+        visual.initialLabel.position.copy(math.point).add(new THREE.Vector3(.16, .12, .22));
+        visual.stepPoint.position.copy(stepPoint);
+        visual.stepLabel.position.copy(stepPoint).add(new THREE.Vector3(.16, .12, .22));
+        visual.stepRoot.matrix.copy(stepMatrix);
+        visual.stepRoot.matrixWorldNeedsUpdate = true;
+        visual.resultRoot.matrix.copy(resultMatrix);
+        visual.resultRoot.matrixWorldNeedsUpdate = true;
+        visual.finalPoint.position.copy(math.point);
+        visual.finalLabel.position.copy(resultPoint).add(new THREE.Vector3(.16, .12, .22));
+        visual.path.geometry.setFromPoints([math.point, stepPoint, resultPoint]);
+        visual.path.geometry.computeBoundingSphere();
+      };
+      apply(compareLeft, math.R, math.TR, math.leftStep, math.leftResult);
+      apply(compareRight, math.T, math.RT, math.rightStep, math.rightResult);
+      dom.compareLeftResult.textContent = `结果：${vectorText(math.leftResult)}`;
+      dom.compareRightResult.textContent = `结果：${vectorText(math.rightResult)}`;
+      compareLeft.needsRender = true;
+      compareRight.needsRender = true;
+    }
+
+    function axisControl(bind, axis, value, min, max, step, suffix = "") {
+      const color = AXIS[axis]?.color || "#aeb9c5";
+      const group = `${bind}-${axis}`;
+      return `
+        <div class="axis-control">
+          <span class="axis-letter" style="color:${color}">${axis.toUpperCase()}</span>
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${value}"
+            data-bind="${bind}" data-axis="${axis}" data-group="${group}" aria-label="${axis}${suffix}" />
+          <input type="number" step="${step}" value="${cleanNumber(Number(value), 3)}"
+            data-bind="${bind}" data-axis="${axis}" data-group="${group}" aria-label="${axis}${suffix} 数值" />
+        </div>`;
+    }
+
+    function numberField(bind, axis, label, value, step = ".001") {
+      return `
+        <div class="number-field">
+          <label for="${bind}-${axis}">${label}</label>
+          <input id="${bind}-${axis}" type="number" step="${step}" value="${cleanNumber(Number(value), 4)}"
+            data-bind="${bind}" data-axis="${axis}" />
+        </div>`;
+    }
+
+    function renderFrameList() {
+      const worldRow = `
+        <li class="frame-item">
+          <div class="frame-row" style="grid-column:1 / -1;cursor:default">
+            <span class="frame-dot" style="background:#dce5ee"></span>
+            <span class="frame-copy"><strong>World</strong><small>固定 · Z 轴向上</small></span>
+            <span class="frame-depth">0</span>
+          </div>
+        </li>`;
+      const rows = state.frames.map(frame => {
+        const parent = frame.parentId === "world" ? "World" : getFrame(frame.parentId)?.name || "World";
+        const active = frame.id === state.activeFrameId ? "active" : "";
+        const selected = state.selectedTarget.type === "frame" && state.selectedTarget.id === frame.id ? "selected" : "";
+        return `
+          <li class="frame-item">
+            <button class="frame-row ${active} ${selected}" data-action="select-frame" data-id="${frame.id}">
+              <span class="frame-dot" style="background:${frame.color}"></span>
+              <span class="frame-copy"><strong>${frame.name}</strong><small>相对 ${parent}${frame.editMode === "sequence" ? ` · ${frame.operations.length} 步` : ""}</small></span>
+              <span class="frame-depth">${frameDepth(frame) + 1}</span>
+            </button>
+            <button class="row-delete" data-action="delete-frame" data-id="${frame.id}" title="删除 ${frame.name}">×</button>
+          </li>`;
+      }).join("");
+      dom.frameList.innerHTML = worldRow + (rows || `<li class="empty-state">暂无局部坐标系<br>点击“添加”开始</li>`);
+    }
+
+    function renderPointCard() {
+      const ownerOptions = state.frames.map(frame =>
+        `<option value="${frame.id}" ${frame.id === state.point.ownerId ? "selected" : ""}>${frame.name}</option>`
+      ).join("");
+      const selected = state.selectedTarget.type === "point" ? "selected" : "";
+      const world = pointWorldPosition();
+      dom.pointCard.className = `point-card ${selected}`;
+      dom.pointCard.innerHTML = `
+        <div class="point-title">
+          <span class="point-name"><i class="point-dot"></i>点 P</span>
+          <span style="color:var(--muted);font:9px ui-monospace">${vectorText(world, 2)}</span>
+        </div>
+        <div class="segmented" style="display:flex">
+          <button style="flex:1" class="${state.point.mode === "fixed" ? "active" : ""}" data-action="point-mode" data-mode="fixed">世界固定</button>
+          <button style="flex:1" class="${state.point.mode === "attached" ? "active" : ""}" data-action="point-mode" data-mode="attached">随坐标系</button>
+        </div>
+        <label class="field-label" for="pointOwner">绑定坐标系</label>
+        <select id="pointOwner" class="compact-select" ${state.frames.length ? "" : "disabled"}>
+          ${ownerOptions || `<option>请先添加坐标系</option>`}
+        </select>`;
+    }
+
+    function parentOptions(frame) {
+      const blocked = descendantIds(frame.id);
+      return [
+        `<option value="world" ${frame.parentId === "world" ? "selected" : ""}>World</option>`,
+        ...state.frames
+          .filter(item => item.id !== frame.id && !blocked.has(item.id))
+          .map(item => `<option value="${item.id}" ${frame.parentId === item.id ? "selected" : ""}>${item.name}</option>`)
+      ].join("");
+    }
+
+    function sequenceMatrixMarkup(title, notation, matrix, matrixKey, dimension = 4, note = "") {
+      return `
+        <article class="matrix-card">
+          <div class="matrix-head"><h3>${title}</h3><span>${notation}</span></div>
+          ${dimension === 3
+            ? matrix3Grid(matrix, `data-sequence-matrix="${matrixKey}"`)
+            : matrixGrid(matrix, `data-sequence-matrix="${matrixKey}"`)}
+          ${note ? `<div class="matrix-note">${note}</div>` : ""}
+        </article>`;
+    }
+
+    function renderSequenceStep(frame, operation, index, result) {
+      const axis = operation.axis.toUpperCase();
+      const signed = operationSignedValue(operation);
+      const signedText = `${signed >= 0 ? "+" : ""}${shortNumber(signed)}°`;
+      const rotationNote = operation.type === "rotation"
+        ? `${operation.direction === "cw" ? "顺时针" : "逆时针"}；按右手定则写为 R${operation.axis}(${signedText})`
+        : "平移步骤的旋转部分为单位矩阵";
+      return `
+        <article class="sequence-step ${operation.enabled ? "" : "disabled"} ${operation.expanded ? "expanded" : ""}">
+          <div class="sequence-step-head">
+            <label class="sequence-check" title="启用或停用该步骤">
+              <input type="checkbox" data-sequence-field="enabled" data-op-id="${operation.id}" ${operation.enabled ? "checked" : ""}>
+            </label>
+            <div class="sequence-step-title">
+              步骤 ${index + 1} · ${operation.type === "rotation" ? "旋转" : "平移"} ${axis}
+              <small>${result.formula}</small>
+            </div>
+            <div class="sequence-step-actions">
+              <button class="sequence-icon" data-action="sequence-expand" data-op-id="${operation.id}" title="展开矩阵">▦</button>
+              <button class="sequence-icon" data-action="sequence-move" data-direction="-1" data-op-id="${operation.id}" title="上移" ${index === 0 ? "disabled" : ""}>↑</button>
+              <button class="sequence-icon" data-action="sequence-move" data-direction="1" data-op-id="${operation.id}" title="下移" ${index === frame.operations.length - 1 ? "disabled" : ""}>↓</button>
+              <button class="sequence-icon" data-action="sequence-copy" data-op-id="${operation.id}" title="复制">⧉</button>
+              <button class="sequence-icon" data-action="sequence-delete" data-op-id="${operation.id}" title="删除">×</button>
+            </div>
+          </div>
+          <div class="sequence-step-body">
+            <div class="sequence-fields">
+              <div class="sequence-field">
+                <label>变化</label>
+                <select class="compact-select" data-sequence-field="type" data-op-id="${operation.id}">
+                  <option value="translation" ${operation.type === "translation" ? "selected" : ""}>平移</option>
+                  <option value="rotation" ${operation.type === "rotation" ? "selected" : ""}>旋转</option>
+                </select>
+              </div>
+              <div class="sequence-field">
+                <label>轴</label>
+                <select class="compact-select" data-sequence-field="axis" data-op-id="${operation.id}">
+                  ${["x", "y", "z"].map(item => `<option value="${item}" ${operation.axis === item ? "selected" : ""}>${item.toUpperCase()}</option>`).join("")}
+                </select>
+              </div>
+              <div class="sequence-field">
+                <label>参考轴系</label>
+                <select class="compact-select" data-sequence-field="basis" data-op-id="${operation.id}">
+                  <option value="parent" ${operation.basis === "parent" ? "selected" : ""}>父级轴</option>
+                  <option value="local" ${operation.basis === "local" ? "selected" : ""}>当前局部轴</option>
+                </select>
+              </div>
+              <div class="sequence-field ${operation.type === "translation" ? "wide" : ""}">
+                <label>${operation.type === "rotation" ? "角度幅值 °" : "位移 u（可带符号）"}</label>
+                <input type="number" step="${operation.type === "rotation" ? "1" : ".05"}"
+                  ${operation.type === "rotation" ? 'min="0"' : ""}
+                  value="${cleanNumber(Number(operation.value), 3)}"
+                  data-bind="sequence-value" data-op-id="${operation.id}">
+              </div>
+              ${operation.type === "rotation" ? `
+                <div class="sequence-field">
+                  <label>观察方向：轴正端 → 原点</label>
+                  <select class="compact-select" data-sequence-field="direction" data-op-id="${operation.id}">
+                    <option value="ccw" ${operation.direction === "ccw" ? "selected" : ""}>逆时针（正）</option>
+                    <option value="cw" ${operation.direction === "cw" ? "selected" : ""}>顺时针（负）</option>
+                  </select>
+                </div>` : ""}
+            </div>
+            <div class="sequence-sign" data-sequence-sign="${operation.id}">
+              ${operationSummary(operation)}；<b>${result.formula}</b>
+            </div>
+            <div class="sequence-matrices">
+              ${sequenceMatrixMarkup("旋转部分", `R${index + 1}`, result.rotationMatrix, `${operation.id}-rotation`, 3, rotationNote)}
+              ${sequenceMatrixMarkup("实际增量", `ΔT${index + 1}`, result.deltaMatrix, `${operation.id}-delta`, 4,
+                operation.type === "rotation" && operation.basis === "parent" ? "已包含 T(p) · R · T(-p)，所以原点不发生公转。" : "")}
+              ${sequenceMatrixMarkup("累计结果", `M${index + 1}`, result.cumulativeMatrix, `${operation.id}-cumulative`)}
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function renderTransformPanel() {
+      const panel = dom.panels.transform;
+      if (state.view === "compare") {
+        const q = quaternionFromArray(state.compare.quaternion);
+        const euler = eulerDegreesFromQuaternion(q, state.compare.eulerOrder);
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>共享变换参数</h2><p>左右视图使用相同的 R、t 和测试点，只改变矩阵乘法顺序。</p></div>
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>测试点 p</span><span>World</span></div>
+            ${axisControl("compare-point", "x", state.compare.point[0], -5, 5, .05)}
+            ${axisControl("compare-point", "y", state.compare.point[1], -5, 5, .05)}
+            ${axisControl("compare-point", "z", state.compare.point[2], -5, 5, .05)}
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>平移向量 t</span><span>u</span></div>
+            ${axisControl("compare-translation", "x", state.compare.translation[0], -5, 5, .05)}
+            ${axisControl("compare-translation", "y", state.compare.translation[1], -5, 5, .05)}
+            ${axisControl("compare-translation", "z", state.compare.translation[2], -5, 5, .05)}
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>内禀欧拉角</span><span>${state.compare.eulerOrder}</span></div>
+            ${axisControl("compare-euler", "x", euler[0], -180, 180, 1, "角")}
+            ${axisControl("compare-euler", "y", euler[1], -180, 180, 1, "角")}
+            ${axisControl("compare-euler", "z", euler[2], -180, 180, 1, "角")}
+          </div>`;
+        return;
+      }
+
+      if (state.selectedTarget.type === "point") {
+        const basis = state.point.mode === "fixed"
+          ? "World"
+          : (getFrame(state.point.ownerId)?.name || "World");
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>点 P</h2><p>当前数值表达在 ${basis} 坐标系；控制柄只允许平移。</p></div>
+            <span class="order-badge">${state.point.mode === "fixed" ? "固定" : "绑定"}</span>
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>坐标 p<sub>${basis}</sub></span><span>u</span></div>
+            ${axisControl("point-position", "x", pointObject.position.x, -8, 8, .05)}
+            ${axisControl("point-position", "y", pointObject.position.y, -8, 8, .05)}
+            ${axisControl("point-position", "z", pointObject.position.z, -8, 8, .05)}
+          </div>
+          <article class="info-card">
+            <h3>${state.point.mode === "fixed" ? "世界固定模式" : "坐标系绑定模式"}</h3>
+            <p>${state.point.mode === "fixed"
+              ? "移动或旋转局部坐标系不会改变点的世界位置，但点在各局部坐标系中的坐标会变化。"
+              : "点的局部坐标保持不变时，它会随父坐标系一起运动；世界坐标随之变化。"}</p>
+          </article>`;
+        return;
+      }
+
+      const frame = getActiveFrame();
+      const object = getActiveFrameObject();
+      if (!frame || !object) {
+        panel.innerHTML = `<div class="empty-state">请先添加并选择一个局部坐标系。</div>`;
+        return;
+      }
+      ensureFrameSequenceState(frame);
+      if (frame.editMode === "sequence") {
+        const evaluation = evaluateTransformSequence(frame);
+        const origin = new THREE.Vector3().setFromMatrixPosition(evaluation.finalMatrix);
+        const steps = frame.operations.map((operation, index) =>
+          renderSequenceStep(frame, operation, index, evaluation.steps[index])
+        ).join("");
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>坐标系 ${frame.name}</h2><p>步骤按列表顺序生成相对父级 ${frame.parentId === "world" ? "World" : getFrame(frame.parentId)?.name} 的矩阵。</p></div>
+            <span class="order-badge">${frame.operations.length} 步</span>
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>编辑来源</span><span>互斥模式</span></div>
+            <div class="button-row">
+              <button class="mode-button" data-action="sequence-cancel">直接编辑</button>
+              <button class="mode-button active" disabled>步骤序列</button>
+            </div>
+            <p class="sequence-rule">序列模式已禁用位姿控制柄。“直接编辑”会取消本次序列；要保留结果请使用“应用步骤结果为位姿”。</p>
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>步骤</span><span data-sequence-origin>最终原点 ${vectorText(origin)}</span></div>
+            <div class="sequence-toolbar">
+              <button class="mode-button" data-action="sequence-add" data-type="translation">＋ 平移</button>
+              <button class="mode-button" data-action="sequence-add" data-type="rotation">＋ 旋转</button>
+              <button class="mode-button" data-action="sequence-reset-base">M₀ = I</button>
+              <button class="mode-button" data-action="sequence-cancel">取消</button>
+              <button class="mode-button wide active" data-action="sequence-bake">应用步骤结果为位姿</button>
+            </div>
+            <label class="sequence-check" style="margin-top:9px">
+              <input id="sequenceVisuals" type="checkbox" ${frame.showIntermediates ? "checked" : ""}>
+              显示半透明中间坐标系 M₀…Mₙ
+            </label>
+            <p class="sequence-rule">父级轴步骤左乘；局部轴步骤右乘。父级轴旋转会绕当前原点原地旋转。</p>
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>有序列表</span><span>从上到下执行</span></div>
+            ${steps || `<div class="sequence-empty">还没有步骤。添加平移或旋转后，矩阵与 3D 位姿会实时更新。</div>`}
+          </div>
+          <div class="control-group">
+            <div class="control-group-title"><span>父坐标系</span><span>${hasUnbakedSequence(frame) ? "有未应用步骤" : "可修改"}</span></div>
+            <select id="frameParent" class="compact-select" ${state.hierarchy && !hasUnbakedSequence(frame) ? "" : "disabled"}>
+              ${parentOptions(frame)}
+            </select>
+            <p class="sequence-rule">${hasUnbakedSequence(frame) ? "请先应用步骤结果或取消序列，再修改父级。" : "改挂父级时保持世界位姿。"}</p>
+          </div>`;
+        return;
+      }
+      const euler = eulerDegreesFromQuaternion(object.quaternion, frame.eulerOrder);
+      panel.innerHTML = `
+        <div class="panel-title">
+          <div><h2>坐标系 ${frame.name}</h2><p>位姿数值相对父坐标系 ${frame.parentId === "world" ? "World" : getFrame(frame.parentId)?.name}。</p></div>
+          <span class="order-badge">${frame.eulerOrder}</span>
+        </div>
+        <div class="control-group">
+          <div class="control-group-title"><span>编辑来源</span><span>直接编辑</span></div>
+          <div class="button-row">
+            <button class="mode-button active" disabled>直接编辑</button>
+            <button class="mode-button" data-action="sequence-enter" data-base="current">步骤序列</button>
+          </div>
+          <div class="sequence-entry" style="margin-top:7px">
+            <button class="mode-button" data-action="sequence-enter" data-base="current">当前位姿作为 M₀</button>
+            <button class="mode-button" data-action="sequence-enter" data-base="identity">单位矩阵作为 M₀</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="control-group-title"><span>控制柄</span><span>${state.gizmoSpace === "world" ? "世界轴" : "局部轴"}</span></div>
+          <div class="button-row">
+            <button class="mode-button ${state.gizmoMode === "translate" ? "active" : ""}" data-action="gizmo-mode" data-mode="translate">平移 W</button>
+            <button class="mode-button ${state.gizmoMode === "rotate" ? "active" : ""}" data-action="gizmo-mode" data-mode="rotate">旋转 E</button>
+            <button class="mode-button ${state.gizmoSpace === "local" ? "active" : ""}" data-action="toggle-space">局部轴 Q</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="control-group-title"><span>平移 t</span><span>u</span></div>
+          ${axisControl("frame-position", "x", object.position.x, -8, 8, .05)}
+          ${axisControl("frame-position", "y", object.position.y, -8, 8, .05)}
+          ${axisControl("frame-position", "z", object.position.z, -8, 8, .05)}
+        </div>
+        <div class="control-group">
+          <div class="control-group-title"><span>内禀欧拉角</span><span>${frame.eulerOrder}</span></div>
+          ${axisControl("frame-euler", "x", euler[0], -180, 180, 1, "角")}
+          ${axisControl("frame-euler", "y", euler[1], -180, 180, 1, "角")}
+          ${axisControl("frame-euler", "z", euler[2], -180, 180, 1, "角")}
+        </div>
+        <div class="control-group">
+          <div class="control-group-title"><span>父坐标系</span><span>${state.hierarchy ? "层级模式" : "简单模式"}</span></div>
+          <select id="frameParent" class="compact-select" ${state.hierarchy ? "" : "disabled"}>
+            ${parentOptions(frame)}
+          </select>
+          <p style="margin:7px 0 0;color:var(--muted-2);font-size:9px;line-height:1.45">改挂父级时保持世界位姿，不会在画面中跳变。</p>
+        </div>`;
+    }
+
+    function renderCoordinatesPanel() {
+      const panel = dom.panels.coordinates;
+      if (state.view === "compare") {
+        const math = compareMath();
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>两条计算路径</h2><p>灰色为初始点，黄色为第一步，彩色为最终结果。</p></div>
+          </div>
+          <div class="coord-list">
+            <div class="coord-row"><span class="coord-label">初始 p</span><span class="coord-value">${vectorText(math.point)}</span></div>
+            <div class="coord-row"><span class="coord-label">左：R p</span><span class="coord-value">${vectorText(math.leftStep)}</span></div>
+            <div class="coord-row active"><span class="coord-label">左：T R p</span><span class="coord-value">${vectorText(math.leftResult)}</span></div>
+            <div class="coord-row"><span class="coord-label">右：T p</span><span class="coord-value">${vectorText(math.rightStep)}</span></div>
+            <div class="coord-row active"><span class="coord-label">右：R T p</span><span class="coord-value">${vectorText(math.rightResult)}</span></div>
+          </div>
+          <article class="info-card" style="margin-top:12px">
+            <h3>结果差值</h3>
+            <div class="formula">Δ = ${vectorText(math.leftResult.clone().sub(math.rightResult))}</div>
+            <p>差值不为零说明平移与旋转通常不可交换。</p>
+          </article>`;
+        return;
+      }
+
+      const world = pointWorldPosition();
+      const rows = [
+        `<div class="coord-row"><span class="coord-label">World</span><span class="coord-value">${vectorText(world)}</span></div>`,
+        ...state.frames.map(frame => {
+          const value = pointInFrame(frame.id);
+          return `<div class="coord-row ${frame.id === state.activeFrameId ? "active" : ""}">
+            <span class="coord-label">${frame.name}</span><span class="coord-value">${vectorText(value)}</span>
+          </div>`;
+        })
+      ].join("");
+      const ownerName = state.point.mode === "fixed" ? "World" : (getFrame(state.point.ownerId)?.name || "World");
+      panel.innerHTML = `
+        <div class="panel-title">
+          <div><h2>同一点，不同坐标</h2><p>几何点 P 没变；每一行只是换了描述它的坐标基。</p></div>
+          <span class="order-badge">${ownerName}</span>
+        </div>
+        <div class="coord-list">${rows}</div>
+        <article class="info-card" style="margin-top:12px">
+          <h3>当前存储方式</h3>
+          <p>${state.point.mode === "fixed"
+            ? `保存 p<sub>W</sub> = ${vectorText(world)}，局部坐标由逆变换实时求得。`
+            : `保存 p<sub>${ownerName}</sub> = ${vectorText(pointObject.position)}，世界坐标由父坐标系正变换求得。`}</p>
+        </article>`;
+    }
+
+    function renderMatrixPanel() {
+      const panel = dom.panels.matrix;
+      if (state.view === "compare") {
+        const math = compareMath();
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>组合矩阵</h2><p>列向量右侧先作用，因此乘积从右向左阅读。</p></div>
+          </div>
+          ${matrixCard("旋转矩阵", "R", math.R)}
+          ${matrixCard("平移矩阵", "T", math.T)}
+          ${matrixCard("先 R 后 T", "T · R", math.TR, "p′ = (T · R) p")}
+          ${matrixCard("先 T 后 R", "R · T", math.RT, "p′ = (R · T) p")}`;
+        return;
+      }
+
+      const frame = getActiveFrame();
+      const object = getActiveFrameObject();
+      if (!frame || !object) {
+        panel.innerHTML = `<div class="empty-state">选择局部坐标系后，这里会显示局部矩阵、世界矩阵和逆矩阵。</div>`;
+        return;
+      }
+      object.updateMatrix();
+      mainBundle.scene.updateMatrixWorld(true);
+      const local = object.matrix.clone();
+      const world = object.matrixWorld.clone();
+      const inverse = world.clone().invert();
+      const parentName = frame.parentId === "world" ? "W" : getFrame(frame.parentId)?.name || "W";
+      const chain = frameChain(frame.id).map((name, index, list) =>
+        `${index ? `<span class="chain-arrow">→</span>` : ""}<span class="chain-node">${name}</span>`
+      ).join("");
+      if (frame.editMode === "sequence") {
+        const evaluation = evaluateTransformSequence(frame);
+        const stepCards = evaluation.steps.map((step, index) => {
+          const operation = step.operation;
+          const pivotNote = operation.type === "rotation" && operation.basis === "parent"
+            ? "实际增量使用 T(p) · R · T(-p)，在父级轴方向改变姿态但保持当前原点。"
+            : (operation.basis === "parent" ? "父级轴步骤左乘累计矩阵。" : "当前局部轴步骤右乘累计矩阵。");
+          return `
+            <details class="sequence-matrix-step" ${operation.enabled ? "open" : ""}>
+              <summary>
+                <span>步骤 ${index + 1} · ${operationSummary(operation)}</span>
+                <small>${step.formula}</small>
+              </summary>
+              <div class="sequence-matrix-step-body">
+                ${matrix3Card("3×3 旋转矩阵", `R${index + 1}`, step.rotationMatrix,
+                  operation.type === "translation" ? "平移步骤的 R 为单位矩阵。" : "右手定则：逆时针为正，顺时针为负。")}
+                ${matrixCard("实际 4×4 增量", `ΔT${index + 1}`, step.deltaMatrix, pivotNote)}
+                ${matrixCard("累计矩阵", `M${index + 1}`, step.cumulativeMatrix,
+                  operation.enabled ? step.formula : "该步骤未参与累计结果。")}
+              </div>
+            </details>`;
+        }).join("");
+        panel.innerHTML = `
+          <div class="sequence-summary">
+            <div class="panel-title">
+              <div><h2>${frame.name} 的序列矩阵</h2><p>最终父→子矩阵与世界链式矩阵固定显示在顶部。</p></div>
+              <span class="order-badge">${frame.operations.filter(item => item.enabled).length}/${frame.operations.length} 启用</span>
+            </div>
+            <div class="chain">${chain}</div>
+            ${matrixCard("最终父 → 子", frameNotation(frame.name, parentName), evaluation.finalMatrix, `Mₙ；把 ${frame.name} 坐标转换到 ${parentName}。`)}
+            ${matrixCard("最终世界矩阵", frameNotation(frame.name), world, `沿 ${frameChain(frame.id).join(" · ")} 的父链相乘。`)}
+          </div>
+          ${matrixCard("序列基础矩阵", "M₀", evaluation.baseMatrix, "进入序列时捕获，或由“单位矩阵作为 M₀ / M₀ = I”设置。")}
+          ${stepCards || `<div class="sequence-empty">暂无步骤，因此最终矩阵等于 M₀。</div>`}`;
+        return;
+      }
+      panel.innerHTML = `
+        <div class="panel-title">
+          <div><h2>坐标系 ${frame.name} 的矩阵</h2><p>界面按常规行显示；Three.js 内部按列主序存储，但数学含义相同。</p></div>
+        </div>
+        <div class="chain">${chain}</div>
+        ${matrixCard("相对父级", frameNotation(frame.name, parentName), local, `把 ${frame.name} 坐标转换到 ${parentName}。`)}
+        ${matrixCard("相对世界", frameNotation(frame.name), world, `沿层级链相乘后的世界位姿。`)}
+        ${matrixCard("世界到局部", `${frameNotation(frame.name)}⁻¹`, inverse, `同一点换到 ${frame.name} 表达时使用。`)}`;
+    }
+
+    function rotationEditor(bindPrefix, q, order, orderId) {
+      const euler = eulerDegreesFromQuaternion(q, order);
+      const aa = axisAngleFromQuaternion(q);
+      return `
+        <div class="control-group">
+          <div class="control-group-title"><span>欧拉顺序</span><span>局部轴 / 内禀</span></div>
+          <select id="${orderId}" class="compact-select">
+            ${EULER_ORDERS.map(item => `<option value="${item}" ${item === order ? "selected" : ""}>${item}</option>`).join("")}
+          </select>
+          <div class="coord-list" style="margin-top:8px">
+            <div class="coord-row"><span class="coord-label">Euler (°)</span><span class="coord-value">${euler.map(v => cleanNumber(v, 2)).join(", ")}</span></div>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="control-group-title"><span>单位四元数</span><span>x y z w</span></div>
+          <div class="number-grid">
+            ${numberField(`${bindPrefix}-quaternion`, "x", "x", q.x)}
+            ${numberField(`${bindPrefix}-quaternion`, "y", "y", q.y)}
+            ${numberField(`${bindPrefix}-quaternion`, "z", "z", q.z)}
+            ${numberField(`${bindPrefix}-quaternion`, "w", "w", q.w)}
+          </div>
+          <p style="color:var(--muted-2);font-size:9px;line-height:1.45">输入后自动归一化，避免引入缩放。</p>
+        </div>
+        <div class="control-group">
+          <div class="control-group-title"><span>轴角</span><span>单位轴 + 角度</span></div>
+          <div class="number-grid">
+            ${numberField(`${bindPrefix}-axis-angle`, "x", "aₓ", aa.axis.x)}
+            ${numberField(`${bindPrefix}-axis-angle`, "y", "aᵧ", aa.axis.y)}
+            ${numberField(`${bindPrefix}-axis-angle`, "z", "a_z", aa.axis.z)}
+            ${numberField(`${bindPrefix}-axis-angle`, "angle", "θ°", aa.angle * DEG, ".1")}
+          </div>
+        </div>`;
+    }
+
+    function renderRotationPanel() {
+      const panel = dom.panels.rotation;
+      if (state.view === "compare") {
+        const q = quaternionFromArray(state.compare.quaternion);
+        const R = new THREE.Matrix4().makeRotationFromQuaternion(q);
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>共享旋转 R</h2><p>三种参数表达始终描述同一个空间姿态。</p></div>
+          </div>
+          ${rotationEditor("compare", q, state.compare.eulerOrder, "compareEulerOrder")}
+          ${matrixCard("对应旋转矩阵", "R", R)}`;
+        return;
+      }
+
+      const frame = getActiveFrame();
+      const object = getActiveFrameObject();
+      if (!frame || !object) {
+        panel.innerHTML = `<div class="empty-state">选择局部坐标系后，可在这里切换欧拉角、四元数和轴角表达。</div>`;
+        return;
+      }
+      if (frame.editMode === "sequence") {
+        const q = object.quaternion.clone().normalize();
+        const euler = eulerDegreesFromQuaternion(q, frame.eulerOrder);
+        const aa = axisAngleFromQuaternion(q);
+        const R = new THREE.Matrix4().makeRotationFromQuaternion(q);
+        const parentName = frame.parentId === "world" ? "W" : getFrame(frame.parentId)?.name || "W";
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>${frame.name} 的最终旋转</h2><p>当前姿态由步骤序列生成；此页只读，修改请返回“变换”标签。</p></div>
+            <span class="order-badge">序列只读</span>
+          </div>
+          <div class="coord-list">
+            <div class="coord-row"><span class="coord-label">Euler ${frame.eulerOrder}</span><span class="coord-value">${euler.map(value => `${cleanNumber(value, 2)}°`).join(", ")}</span></div>
+            <div class="coord-row"><span class="coord-label">Quaternion</span><span class="coord-value">${[q.x, q.y, q.z, q.w].map(value => cleanNumber(value, 4)).join(", ")}</span></div>
+            <div class="coord-row"><span class="coord-label">Axis-angle</span><span class="coord-value">${vectorText(aa.axis, 3)} · ${cleanNumber(aa.angle * DEG, 2)}°</span></div>
+          </div>
+          <div style="margin-top:10px">
+            ${matrix3Card("最终 3×3 旋转矩阵", `<sup>${parentName}</sup>R<sub>${frame.name}</sub>`, R)}
+          </div>
+          <article class="info-card">
+            <h3>编辑来源锁定</h3>
+            <p>直接修改欧拉角、四元数或轴角会与步骤列表形成双重真值，因此序列模式下禁用这些编辑器。应用步骤结果后可恢复直接编辑。</p>
+          </article>`;
+        return;
+      }
+      const R = new THREE.Matrix4().makeRotationFromQuaternion(object.quaternion);
+      panel.innerHTML = `
+        <div class="panel-title">
+          <div><h2>${frame.name} 的旋转表示</h2><p>四元数是内部真值；欧拉角与轴角均由它实时换算。</p></div>
+        </div>
+        ${rotationEditor("frame", object.quaternion, frame.eulerOrder, "frameEulerOrder")}
+        ${matrixCard("对应旋转矩阵", `<sup>W</sup>R<sub>${frame.name}</sub>`, R)}
+        <article class="info-card">
+          <h3>顺序为什么重要</h3>
+          <p>XYZ 表示依次绕当前局部 X、旋转后的 Y′、再次旋转后的 Z″ 轴旋转。对列向量，其姿态矩阵写成 Rx · Ry · Rz；等价于按相反顺序绕固定轴 Z、Y、X 旋转。换顺序通常会得到不同姿态。</p>
+        </article>`;
+    }
+
+    function renderFormulaPanel() {
+      const panel = dom.panels.formula;
+      if (state.view === "compare") {
+        const math = compareMath();
+        panel.innerHTML = `
+          <div class="panel-title">
+            <div><h2>非交换性推导</h2><p>同样的 R 与 t，只改变作用次序。</p></div>
+          </div>
+          <article class="formula-card">
+            <h3>先旋转后平移</h3>
+            <div class="formula">
+              p₁ = R p = <span class="warn">${vectorText(math.leftStep)}</span><br>
+              p′ = p₁ + t = <span class="accent">${vectorText(math.leftResult)}</span><br>
+              齐次形式：p′ = (T · R) p
+            </div>
+          </article>
+          <article class="formula-card">
+            <h3>先平移后旋转</h3>
+            <div class="formula">
+              p₁ = p + t = <span class="warn">${vectorText(math.rightStep)}</span><br>
+              p′ = R p₁ = <span class="accent">${vectorText(math.rightResult)}</span><br>
+              齐次形式：p′ = (R · T) p
+            </div>
+          </article>
+          <article class="info-card">
+            <h3>为什么不相等</h3>
+            <p>T · R 的平移向量仍在世界方向；R · T 会连平移向量一起旋转。只有在特殊情形（例如零平移或旋转不改变该平移方向）下，两者才可能相等。</p>
+          </article>`;
+        return;
+      }
+
+      const frame = getActiveFrame();
+      const object = getActiveFrameObject();
+      if (!frame || !object) {
+        panel.innerHTML = `<div class="empty-state">选择局部坐标系后，这里会将当前矩阵和点坐标代入公式。</div>`;
+        return;
+      }
+      mainBundle.scene.updateMatrixWorld(true);
+      const pWorld = pointWorldPosition();
+      const pFrame = pointInFrame(frame.id);
+      const worldMatrix = object.matrixWorld.clone();
+      const inverse = worldMatrix.clone().invert();
+
+      const sourceId = state.point.mode === "attached" && getFrame(state.point.ownerId)
+        ? state.point.ownerId
+        : "world";
+      const sourceName = sourceId === "world" ? "W" : getFrame(sourceId).name;
+      const sourcePoint = sourceId === "world" ? pWorld : pointInFrame(sourceId);
+      const sourceWorld = getWorldMatrix(sourceId);
+      const sourceToTarget = inverse.clone().multiply(sourceWorld);
+      let sequenceDerivation = "";
+      if (frame.editMode === "sequence") {
+        const evaluation = evaluateTransformSequence(frame);
+        const parentName = frame.parentId === "world" ? "W" : getFrame(frame.parentId)?.name || "W";
+        const lines = evaluation.steps.map((step, index) => {
+          const operation = step.operation;
+          const detail = operation.type === "rotation" && operation.basis === "parent"
+            ? `ΔT${index + 1} = T(p${index}) · R${operation.axis}(${step.signedValue >= 0 ? "+" : ""}${shortNumber(step.signedValue)}°) · T(-p${index})`
+            : (operation.type === "rotation"
+              ? `ΔT${index + 1} = R${operation.axis}(${step.signedValue >= 0 ? "+" : ""}${shortNumber(step.signedValue)}°)`
+              : `ΔT${index + 1} = T${operation.axis}(${shortNumber(Number(operation.value) || 0)})`);
+          return `
+            <div style="margin-top:7px;color:${operation.enabled ? "#d8e3ed" : "#63707d"}">
+              <span class="${operation.enabled ? "accent" : ""}">${step.formula}</span><br>
+              ${detail} · ${operationSummary(operation)}
+            </div>`;
+        }).join("");
+        sequenceDerivation = `
+          <article class="formula-card">
+            <h3>有序步骤：M₀ → Mₙ</h3>
+            <div class="formula">
+              M₀ = 进入序列时的基础矩阵
+              ${lines || `<div style="margin-top:7px">无步骤：Mₙ = M₀</div>`}
+              <div style="margin-top:9px">
+                ${frameNotation(frame.name)} = ${frame.parentId === "world" ? "I" : frameNotation(parentName)} · <sup>${parentName}</sup>T<sub>${frame.name}</sub>
+              </div>
+            </div>
+          </article>
+          ${matrixCard("最终父 → 子矩阵", frameNotation(frame.name, parentName), evaluation.finalMatrix,
+            "父级轴步骤左乘；当前局部轴步骤右乘。")}`;
+      }
+
+      panel.innerHTML = `
+        <div class="panel-title">
+          <div><h2>坐标转换推导</h2><p>所有向量都视为补齐 1 的齐次列向量。</p></div>
+        </div>
+        ${sequenceDerivation}
+        <article class="formula-card">
+          <h3>${frame.name} → World：正变换</h3>
+          <div class="formula">
+            p<sub>W</sub> = ${frameNotation(frame.name)} · p<sub>${frame.name}</sub><br>
+            ${vectorColumnText(pWorld)} = ${frameNotation(frame.name)} · ${vectorColumnText(pFrame)}
+          </div>
+        </article>
+        ${matrixCard("代入的正变换", frameNotation(frame.name), worldMatrix)}
+        <article class="formula-card">
+          <h3>World → ${frame.name}：换坐标基</h3>
+          <div class="formula">
+            p<sub>${frame.name}</sub> = ${frameNotation(frame.name)}⁻¹ · p<sub>W</sub><br>
+            ${vectorColumnText(pFrame)} = ${frameNotation(frame.name)}⁻¹ · ${vectorColumnText(pWorld)}
+          </div>
+        </article>
+        ${matrixCard("代入的逆变换", `${frameNotation(frame.name)}⁻¹`, inverse)}
+        <article class="formula-card">
+          <h3>${sourceName} → ${frame.name}：跨坐标系</h3>
+          <div class="formula">
+            p<sub>${frame.name}</sub> = ${frameNotation(frame.name)}⁻¹ · ${sourceId === "world" ? "I" : frameNotation(sourceName)} · p<sub>${sourceName}</sub><br>
+            ${vectorColumnText(pFrame)} = M · ${vectorColumnText(sourcePoint)}
+          </div>
+        </article>
+        ${matrixCard("复合转换 M", `(${frameNotation(frame.name)})⁻¹ · ${sourceId === "world" ? "I" : frameNotation(sourceName)}`, sourceToTarget)}
+        <article class="info-card">
+          <h3>主动 vs 被动</h3>
+          <p><b style="color:#dce5ee">主动：</b>在同一坐标基中用矩阵移动点或物体，p′ = T p。</p>
+          <p><b style="color:#dce5ee">被动：</b>空间点不动，只把它改用另一个坐标基描述，使用坐标系位姿矩阵的逆。</p>
+        </article>`;
+    }
+
+    function renderInspector() {
+      renderTransformPanel();
+      renderCoordinatesPanel();
+      renderMatrixPanel();
+      renderRotationPanel();
+      renderFormulaPanel();
+      $$(".tab-panel").forEach(panel => panel.classList.toggle("active", panel.id === `panel-${state.activeTab}`));
+      $$("#inspectorTabs button").forEach(button => button.classList.toggle("active", button.dataset.tab === state.activeTab));
+    }
+
+    function renderActiveInspectorPanel() {
+      if (state.activeTab === "transform") renderTransformPanel();
+      else if (state.activeTab === "coordinates") renderCoordinatesPanel();
+      else if (state.activeTab === "matrix") renderMatrixPanel();
+      else if (state.activeTab === "rotation") renderRotationPanel();
+      else if (state.activeTab === "formula") renderFormulaPanel();
+    }
+
+    function renderHUD() {
+      mainBundle.scene.updateMatrixWorld(true);
+      const pWorld = pointWorldPosition();
+      dom.hudPoint.textContent = `Pᴡ = ${vectorText(pWorld, 2)}`;
+      if (state.selectedTarget.type === "point") {
+        dom.hudSelection.textContent = `编辑：点 P · 平移 · ${state.point.mode === "fixed" ? "世界固定" : "随坐标系"}`;
+      } else {
+        const frame = getFrame(state.selectedTarget.id);
+        dom.hudSelection.textContent = frame
+          ? (frame.editMode === "sequence"
+            ? `编辑：${frame.name} · 步骤序列 · ${frame.operations.length} 步`
+            : `编辑：${frame.name} · ${state.gizmoMode === "translate" ? "平移" : "旋转"} · ${state.gizmoSpace === "world" ? "世界轴" : "局部轴"}`)
+          : "编辑：—";
+      }
+      dom.hudChain.textContent = state.activeFrameId ? frameChain(state.activeFrameId).join(" → ") : "World";
+    }
+
+    function renderStaticState() {
+      dom.hierarchyMode.checked = state.hierarchy;
+      dom.trailEnabled.checked = state.trailEnabled;
+      dom.presetSelect.value = state.preset;
+      dom.labView.classList.toggle("active", state.view === "lab");
+      dom.compareView.classList.toggle("active", state.view === "compare");
+      $$("[data-action='set-view']").forEach(button => button.classList.toggle("active", button.dataset.view === state.view));
+      dom.workspace.classList.toggle("left-collapsed", state.ui.leftCollapsed);
+      dom.workspace.classList.toggle("right-collapsed", state.ui.rightCollapsed);
+      trailLine.visible = state.trailEnabled;
+    }
+
+    function renderAllUI() {
+      renderStaticState();
+      renderFrameList();
+      renderPointCard();
+      renderInspector();
+      renderHUD();
+      updateCompareVisuals();
+      mainBundle.needsRender = true;
+      requestAnimationFrame(() => {
+        resizeBundle(mainBundle);
+        resizeBundle(compareLeft);
+        resizeBundle(compareRight);
+      });
+    }
+
+    let derivedRefreshQueued = false;
+    function scheduleDerivedRefresh() {
+      if (derivedRefreshQueued) return;
+      derivedRefreshQueued = true;
+      requestAnimationFrame(() => {
+        derivedRefreshQueued = false;
+        renderPointCard();
+        renderActiveInspectorPanel();
+        renderHUD();
+        mainBundle.needsRender = true;
+      });
+    }
+
+    function updateVisibleMatrixGrid(key, values) {
+      const grid = dom.panels.transform.querySelector(`[data-sequence-matrix="${key}"]`);
+      if (!grid) return;
+      const cells = $$("span", grid);
+      values.forEach((value, index) => {
+        if (cells[index]) cells[index].textContent = cleanNumber(value);
+      });
+    }
+
+    function refreshSequenceReadouts(frame, evaluation) {
+      if (state.activeTab !== "transform" || state.activeFrameId !== frame.id) return;
+      const origin = new THREE.Vector3().setFromMatrixPosition(evaluation.finalMatrix);
+      const originLabel = $("[data-sequence-origin]", dom.panels.transform);
+      if (originLabel) originLabel.textContent = `最终原点 ${vectorText(origin)}`;
+      evaluation.steps.forEach(step => {
+        const operation = step.operation;
+        const sign = $(`[data-sequence-sign="${operation.id}"]`, dom.panels.transform);
+        if (sign) sign.innerHTML = `${operationSummary(operation)}；<b>${step.formula}</b>`;
+        updateVisibleMatrixGrid(`${operation.id}-rotation`, matrix3Rows(step.rotationMatrix));
+        updateVisibleMatrixGrid(`${operation.id}-delta`, matrixRows(step.deltaMatrix));
+        updateVisibleMatrixGrid(`${operation.id}-cumulative`, matrixRows(step.cumulativeMatrix));
+      });
+    }
+
+    function showToast(message) {
+      dom.toast.textContent = message;
+      dom.toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => dom.toast.classList.remove("show"), 2200);
+    }
+
+    function getNumericGroupValues(bind, axes) {
+      return axes.map(axis => {
+        const input = $(`input[type="number"][data-bind="${bind}"][data-axis="${axis}"]`);
+        return input ? Number(input.value) : 0;
+      });
+    }
+
+    function syncPairedInput(input) {
+      if (!input.dataset.group) return;
+      $$(`[data-group="${input.dataset.group}"]`).forEach(other => {
+        if (other !== input) other.value = input.value;
+      });
+    }
+
+    function applyQuaternionInput(prefix, target) {
+      const values = getNumericGroupValues(`${prefix}-quaternion`, ["x", "y", "z", "w"]);
+      const q = quaternionFromArray(values);
+      target(q);
+    }
+
+    function applyAxisAngleInput(prefix, target) {
+      const values = getNumericGroupValues(`${prefix}-axis-angle`, ["x", "y", "z", "angle"]);
+      const axis = new THREE.Vector3(values[0], values[1], values[2]);
+      if (axis.lengthSq() < 1e-12) axis.set(1, 0, 0);
+      axis.normalize();
+      target(new THREE.Quaternion().setFromAxisAngle(axis, values[3] * RAD).normalize());
+    }
+
+    function handleNumericInput(input) {
+      const bind = input.dataset.bind;
+      const axis = input.dataset.axis;
+      if (!bind) return;
+      if (bind === "sequence-value") {
+        const frame = getActiveFrame();
+        const operation = frame?.operations.find(item => item.id === input.dataset.opId);
+        if (!frame || frame.editMode !== "sequence" || !operation) return;
+        const value = Number(input.value);
+        operation.value = Number.isFinite(value)
+          ? (operation.type === "rotation" ? Math.abs(value) : value)
+          : 0;
+        refreshSequenceMutation(frame, false);
+        return;
+      }
+      if (!axis) return;
+      syncPairedInput(input);
+      const isCompareInput = bind.startsWith("compare-");
+
+      if (bind === "frame-position") {
+        const object = getActiveFrameObject();
+        const frame = getActiveFrame();
+        if (!object || !frame) return;
+        const values = getNumericGroupValues(bind, ["x", "y", "z"]);
+        object.position.fromArray(values);
+        syncFrameFromObject(frame);
+        recordTrajectory();
+      } else if (bind === "frame-euler") {
+        const object = getActiveFrameObject();
+        const frame = getActiveFrame();
+        if (!object || !frame) return;
+        const values = getNumericGroupValues(bind, ["x", "y", "z"]);
+        object.quaternion.copy(quaternionFromEulerDegrees(values, frame.eulerOrder));
+        syncFrameFromObject(frame);
+        recordTrajectory();
+      } else if (bind === "point-position") {
+        const values = getNumericGroupValues(bind, ["x", "y", "z"]);
+        pointObject.position.fromArray(values);
+        state.point.coordinates = values;
+        recordTrajectory();
+      } else if (bind === "frame-quaternion") {
+        const object = getActiveFrameObject();
+        const frame = getActiveFrame();
+        if (!object || !frame) return;
+        applyQuaternionInput("frame", q => {
+          object.quaternion.copy(q);
+          syncFrameFromObject(frame);
+        });
+      } else if (bind === "frame-axis-angle") {
+        const object = getActiveFrameObject();
+        const frame = getActiveFrame();
+        if (!object || !frame) return;
+        applyAxisAngleInput("frame", q => {
+          object.quaternion.copy(q);
+          syncFrameFromObject(frame);
+        });
+      } else if (bind === "compare-point") {
+        const values = getNumericGroupValues(bind, ["x", "y", "z"]);
+        state.compare.point = values;
+      } else if (bind === "compare-translation") {
+        const values = getNumericGroupValues(bind, ["x", "y", "z"]);
+        state.compare.translation = values;
+      } else if (bind === "compare-euler") {
+        const values = getNumericGroupValues(bind, ["x", "y", "z"]);
+        state.compare.quaternion = quaternionArray(quaternionFromEulerDegrees(values, state.compare.eulerOrder));
+      } else if (bind === "compare-quaternion") {
+        applyQuaternionInput("compare", q => { state.compare.quaternion = quaternionArray(q); });
+      } else if (bind === "compare-axis-angle") {
+        applyAxisAngleInput("compare", q => { state.compare.quaternion = quaternionArray(q); });
+      }
+
+      if (isCompareInput) {
+        updateCompareVisuals();
+      } else {
+        mainBundle.scene.updateMatrixWorld(true);
+        renderPointCard();
+        renderHUD();
+        mainBundle.needsRender = true;
+      }
+    }
+
+    function setView(view) {
+      state.view = view;
+      renderAllUI();
+      if (view === "compare") {
+        setTimeout(() => {
+          resizeBundle(compareLeft);
+          resizeBundle(compareRight);
+          updateCompareVisuals();
+        }, 0);
+      }
+    }
+
+    function setGizmoMode(mode) {
+      if (state.selectedTarget.type === "point" && mode === "rotate") {
+        showToast("点只有位置，没有朝向");
+        return;
+      }
+      if (state.selectedTarget.type === "frame" && getFrame(state.selectedTarget.id)?.editMode === "sequence") {
+        showToast("步骤序列模式已禁用位姿控制柄");
+        return;
+      }
+      state.gizmoMode = mode;
+      transformControls.setMode(mode);
+      mainBundle.needsRender = true;
+      renderTransformPanel();
+      renderHUD();
+    }
+
+    function toggleGizmoSpace() {
+      if (state.selectedTarget.type === "frame" && getFrame(state.selectedTarget.id)?.editMode === "sequence") {
+        showToast("步骤序列模式已禁用位姿控制柄");
+        return;
+      }
+      state.gizmoSpace = state.gizmoSpace === "world" ? "local" : "world";
+      transformControls.setSpace(state.gizmoSpace);
+      mainBundle.needsRender = true;
+      renderTransformPanel();
+      renderHUD();
+    }
+
+    function applyPreset(name) {
+      state.preset = name;
+      state.frameCounter = 0;
+      state.operationCounter = 0;
+      clearTrajectory();
+
+      if (name === "noncommute") {
+        state.compare = {
+          point: [1, 0, 0],
+          translation: [1, 0, 0],
+          quaternion: quaternionArray(quaternionFromEulerDegrees([0, 0, 90], "ZYX")),
+          eulerOrder: "ZYX"
+        };
+        state.view = "compare";
+        renderAllUI();
+        showToast("已载入非交换性经典案例");
+        return;
+      }
+
+      state.view = "lab";
+      if (name === "fixed") {
+        state.hierarchy = false;
+        const a = makeFrameSpec("A", "world", [2, .5, 1], [0, 0, 35], "ZYX", 0);
+        const b = makeFrameSpec("B", "world", [-1.5, 2, .8], [20, 10, -25], "ZYX", 1);
+        state.frames = [a, b];
+        state.point = { mode: "fixed", ownerId: a.id, coordinates: [2.8, 1.8, 2.2] };
+        state.activeFrameId = a.id;
+        state.selectedTarget = { type: "frame", id: a.id };
+      } else if (name === "attached") {
+        state.hierarchy = false;
+        const a = makeFrameSpec("A", "world", [1.6, .7, 1], [15, 0, 40], "ZYX", 0);
+        const b = makeFrameSpec("B", "world", [-1.6, 1.8, .6], [0, 25, -20], "XYZ", 1);
+        state.frames = [a, b];
+        state.point = { mode: "attached", ownerId: a.id, coordinates: [1.4, .55, .7] };
+        state.activeFrameId = a.id;
+        state.selectedTarget = { type: "frame", id: a.id };
+      } else if (name === "hierarchy") {
+        state.hierarchy = true;
+        const a = makeFrameSpec("A", "world", [1, .4, .7], [0, 0, 30], "ZYX", 0);
+        const b = makeFrameSpec("B", a.id, [2.2, 0, .5], [0, 25, 25], "XYZ", 1);
+        const c = makeFrameSpec("C", b.id, [1.5, .2, .4], [20, 0, -30], "ZXY", 2);
+        state.frames = [a, b, c];
+        state.point = { mode: "attached", ownerId: c.id, coordinates: [.9, .35, .55] };
+        state.activeFrameId = c.id;
+        state.selectedTarget = { type: "frame", id: c.id };
+      }
+
+      state.gizmoMode = "translate";
+      state.gizmoSpace = "world";
+      transformControls.setMode("translate");
+      transformControls.setSpace("world");
+      rebuildFrameObjects();
+      seedTrajectory();
+      resetCamera(mainBundle);
+      renderAllUI();
+    }
+
+    document.addEventListener("click", event => {
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+      const action = button.dataset.action;
+
+      if (action === "add-frame") addFrame();
+      else if (action === "select-frame") selectTarget({ type: "frame", id: button.dataset.id });
+      else if (action === "delete-frame") deleteFrame(button.dataset.id);
+      else if (action === "select-point") selectTarget({ type: "point" });
+      else if (action === "point-mode") switchPointMode(button.dataset.mode);
+      else if (action === "gizmo-mode") setGizmoMode(button.dataset.mode);
+      else if (action === "toggle-space") toggleGizmoSpace();
+      else if (action === "sequence-enter") enterSequenceMode(getActiveFrame(), button.dataset.base);
+      else if (action === "sequence-cancel") cancelSequenceMode(getActiveFrame());
+      else if (action === "sequence-bake") bakeSequenceMode(getActiveFrame());
+      else if (action === "sequence-add") addSequenceOperation(getActiveFrame(), button.dataset.type);
+      else if (action === "sequence-reset-base") resetSequenceBase(getActiveFrame());
+      else if (action === "sequence-copy") copySequenceOperation(getActiveFrame(), button.dataset.opId);
+      else if (action === "sequence-delete") deleteSequenceOperation(getActiveFrame(), button.dataset.opId);
+      else if (action === "sequence-move") moveSequenceOperation(getActiveFrame(), button.dataset.opId, Number(button.dataset.direction));
+      else if (action === "sequence-expand") {
+        const frame = getActiveFrame();
+        const operation = frame?.operations.find(item => item.id === button.dataset.opId);
+        if (operation) {
+          operation.expanded = !operation.expanded;
+          renderTransformPanel();
+        }
+      }
+      else if (action === "clear-trail") { clearTrajectory(); seedTrajectory(); }
+      else if (action === "set-view") setView(button.dataset.view);
+      else if (action === "set-tab") {
+        state.activeTab = button.dataset.tab;
+        renderInspector();
+      }
+      else if (action === "reset-view") {
+        if (state.view === "lab") resetCamera(mainBundle);
+        else {
+          resetCamera(compareLeft);
+          syncCompareCamera(compareLeft, compareRight);
+        }
+      }
+      else if (action === "reset-lab") applyPreset(state.preset);
+      else if (action === "toggle-left") {
+        state.ui.leftCollapsed = !state.ui.leftCollapsed;
+        renderStaticState();
+        requestAnimationFrame(() => [mainBundle, compareLeft, compareRight].forEach(resizeBundle));
+      }
+      else if (action === "toggle-right") {
+        state.ui.rightCollapsed = !state.ui.rightCollapsed;
+        renderStaticState();
+        requestAnimationFrame(() => [mainBundle, compareLeft, compareRight].forEach(resizeBundle));
+      }
+      else if (action === "open-help") dom.helpModal.classList.add("open");
+      else if (action === "close-help") dom.helpModal.classList.remove("open");
+    });
+
+    document.addEventListener("input", event => {
+      if (event.target.matches("input[data-bind]")) handleNumericInput(event.target);
+    });
+
+    document.addEventListener("change", event => {
+      const target = event.target;
+      if (target.id === "hierarchyMode") setHierarchyMode(target.checked);
+      else if (target.id === "trailEnabled") {
+        state.trailEnabled = target.checked;
+        trailLine.visible = state.trailEnabled;
+        if (state.trailEnabled && !state.trailPoints.length) seedTrajectory();
+        mainBundle.needsRender = true;
+      }
+      else if (target.id === "presetSelect") applyPreset(target.value);
+      else if (target.id === "pointOwner") changePointOwner(target.value);
+      else if (target.id === "sequenceVisuals") {
+        const frame = getActiveFrame();
+        if (frame?.editMode === "sequence") {
+          frame.showIntermediates = target.checked;
+          syncSequenceVisuals(frame);
+        }
+      }
+      else if (target.matches("[data-sequence-field]")) {
+        const frame = getActiveFrame();
+        const operation = frame?.operations.find(item => item.id === target.dataset.opId);
+        if (frame?.editMode !== "sequence" || !operation) return;
+        const field = target.dataset.sequenceField;
+        operation[field] = field === "enabled" ? target.checked : target.value;
+        if (field === "type" && operation.type === "rotation") {
+          operation.value = Math.abs(Number(operation.value) || 0);
+          operation.direction = operation.direction || "ccw";
+        }
+        refreshSequenceMutation(frame);
+      }
+      else if (target.id === "frameParent") reparentFrame(state.activeFrameId, target.value);
+      else if (target.id === "frameEulerOrder") {
+        const frame = getActiveFrame();
+        if (frame) {
+          frame.eulerOrder = target.value;
+          renderInspector();
+        }
+      }
+      else if (target.id === "compareEulerOrder") {
+        state.compare.eulerOrder = target.value;
+        renderInspector();
+      }
+      else if (target.matches("input[data-bind]")) {
+        if (target.dataset.bind === "sequence-value") {
+          renderTransformPanel();
+          return;
+        }
+        renderActiveInspectorPanel();
+        renderPointCard();
+      }
+    });
+
+    dom.helpModal.addEventListener("click", event => {
+      if (event.target === dom.helpModal) dom.helpModal.classList.remove("open");
+    });
+
+    document.addEventListener("keydown", event => {
+      if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+      const key = event.key.toLowerCase();
+      if (key === "w") setGizmoMode("translate");
+      else if (key === "e") setGizmoMode("rotate");
+      else if (key === "q") toggleGizmoSpace();
+      else if (key === "f") focusSelected();
+      else if (key === "escape") dom.helpModal.classList.remove("open");
+    });
+
+    let pointerStart = null;
+    mainBundle.renderer.domElement.addEventListener("pointerdown", event => {
+      pointerStart = { x: event.clientX, y: event.clientY };
+    });
+    mainBundle.renderer.domElement.addEventListener("pointerup", event => {
+      if (!pointerStart) return;
+      const distance = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+      pointerStart = null;
+      if (distance > 4 || transformControls.dragging) return;
+      const rect = mainBundle.renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.params.Line.threshold = .12;
+      raycaster.setFromCamera(mouse, mainBundle.camera);
+      const candidates = [pointObject, ...frameObjects.values()];
+      const hit = raycaster.intersectObjects(candidates, true).find(item => item.object.userData.pickTarget);
+      if (hit) selectTarget(hit.object.userData.pickTarget);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (state.view === "lab") {
+        if (mainBundle.controls.update()) mainBundle.needsRender = true;
+        resizeBundle(mainBundle);
+        if (mainBundle.needsRender) {
+          mainBundle.renderer.render(mainBundle.scene, mainBundle.camera);
+          mainBundle.needsRender = false;
+        }
+      } else {
+        if (compareLeft.controls.update()) compareLeft.needsRender = true;
+        if (compareRight.controls.update()) compareRight.needsRender = true;
+        resizeBundle(compareLeft);
+        resizeBundle(compareRight);
+        if (compareLeft.needsRender) {
+          compareLeft.renderer.render(compareLeft.scene, compareLeft.camera);
+          compareLeft.needsRender = false;
+        }
+        if (compareRight.needsRender) {
+          compareRight.renderer.render(compareRight.scene, compareRight.camera);
+          compareRight.needsRender = false;
+        }
+      }
+    }
+
+    applyPreset("fixed");
+    updateCompareVisuals();
+    animate();
+  })();
+  </script>
+</body>
+</html>
