@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" id="ik-sheet" viewBox="0 0 1800 1388" role="img" aria-labelledby="svg-title svg-desc" lang="zh-CN">
+  <title id="svg-title">二维二连杆机械臂逆运动学逐步推导</title>
+  <desc id="svg-desc">用六个步骤推导平面二连杆机械臂的 θ₂ 和 θ₁。图示、公式和检查条件分区排列。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#17202a"/></marker>
+    <marker id="blueArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1855a3"/></marker>
+    <!-- Shared pose: O=(70,300), E=(200,225), P=(180,125). -->
+    <g id="arm-pose">
+      <line x1="70" y1="300" x2="70" y2="125" class="axis" marker-end="url(#arrow)"/>
+      <line x1="70" y1="300" x2="282" y2="300" class="axis" marker-end="url(#arrow)"/>
+      <text x="289" y="306" class="label">x</text><text x="53" y="119" class="label">y</text>
+      <line x1="70" y1="300" x2="180" y2="125" class="construction"/>
+      <line x1="70" y1="300" x2="200" y2="225" class="link1"/>
+      <line x1="200" y1="225" x2="180" y2="125" class="link2"/>
+      <circle cx="70" cy="300" r="6" class="joint"/><circle cx="200" cy="225" r="6" class="joint"/><circle cx="180" cy="125" r="7" class="target"/>
+      <text x="46" y="324" class="label">O</text><text x="215" y="245" class="small">E</text><text x="190" y="121" class="label">P</text>
+    </g>
+  </defs>
+  <style><![CDATA[
+    :root { --ink:#17202a; --muted:#5d6b78; --blue:#1855a3; --blue2:#0b3d7e; --orange:#e57b19; --green:#2a8b55; --line:#c9d4df; --accent:#eaf2fb; }
+    svg { display:block; width:100%; height:auto; background:#fff; font-family:"Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Segoe UI", Arial, sans-serif; }
+    .title { font-size:34px; font-weight:800; fill:var(--ink); }
+    .subtitle { font-size:16px; fill:var(--muted); }
+    .section-title { font-size:22px; font-weight:800; fill:var(--blue2); }
+    .label { font-size:16px; fill:var(--ink); }
+    .small { font-size:14px; fill:var(--muted); }
+    .eq, .eq-sm, .eq-strong { font-family:"Cambria Math", "STIX Two Math", "Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Times New Roman", serif; }
+    .eq { font-size:18px; fill:var(--ink); }
+    .eq-sm { font-size:16px; fill:var(--ink); }
+    .eq-strong { font-size:19px; font-weight:700; fill:var(--blue2); }
+    .panel { fill:#fff; stroke:var(--line); stroke-width:1.5; }
+    .panel-head { fill:var(--accent); }
+    .rule { stroke:var(--line); stroke-width:1; }
+    .axis { stroke:var(--ink); stroke-width:1.5; }
+    .construction { stroke:#93a2b0; stroke-width:1.4; stroke-dasharray:6 5; fill:none; }
+    .target { fill:#fff; stroke:#c74d3a; stroke-width:2.5; }
+    .joint { fill:#fff; stroke:var(--ink); stroke-width:2; }
+    .link1 { stroke:var(--blue); stroke-width:9; stroke-linecap:round; fill:none; }
+    .link2 { stroke:var(--orange); stroke-width:9; stroke-linecap:round; fill:none; }
+    .ghost1 { stroke:#82a9d8; stroke-width:6; stroke-dasharray:8 6; fill:none; }
+    .ghost2 { stroke:#efb775; stroke-width:6; stroke-dasharray:8 6; fill:none; }
+    .angle { stroke:var(--green); stroke-width:2.5; fill:none; }
+    .blue-text { fill:var(--blue); }
+    .orange-text { fill:var(--orange); }
+    .green-text { fill:var(--green); }
+    .callout { fill:#f7fbff; stroke:#9cbce0; stroke-width:1.2; }
+    .warning { fill:#fff9ed; stroke:#e7bd67; stroke-width:1.2; }
+    .step { fill:#fff; stroke:var(--blue); stroke-width:2; }
+    .step-num { fill:var(--blue); font-size:16px; font-weight:800; text-anchor:middle; }
+  ]]></style>
+  <rect width="1800" height="1388" fill="#fff"/>
+
+  <!-- Header -->
+  <text x="44" y="46" class="title">二维二连杆机械臂 IK：逐步推导</text>
+  <text x="45" y="78" class="subtitle">从目标位置求关节角 | 平面 2R 机械臂 | 通式用弧度，示例用角度 | θ₁、θ₂ 均以逆时针为正</text>
+  <line x1="36" y1="96" x2="1764" y2="96" class="rule"/>
+
+  <!-- Panel 1: keep the arm and definitions in separate columns. -->
+  <g id="panel-1" transform="translate(36,116)">
+    <rect width="552" height="500" rx="5" class="panel"/>
+    <rect width="552" height="48" rx="5" class="panel-head"/>
+    <text x="20" y="32" class="section-title">1. 明确 IK 问题</text>
+    <text x="24" y="82" class="label">已知目标位置 P = (x, y)</text>
+    <text x="24" y="108" class="small">求两个未知的关节角。</text>
+    <g id="diagram-1" transform="translate(0,70)">
+      <use href="#arm-pose"/>
+      <line x1="200" y1="225" x2="264" y2="188.1" class="construction"/>
+      <path d="M 112 300 A 42 42 0 0 0 106.4 279" class="angle"/>
+      <text x="134" y="292" class="small green-text">θ₁</text>
+      <path d="M 234.6 205 A 40 40 0 0 0 192.2 185.8" class="angle"/>
+      <text x="229" y="179" class="label green-text">θ₂</text>
+    </g>
+    <text x="318" y="130" class="eq-sm">θ₁：x轴正方向</text>
+    <text x="346" y="154" class="eq-sm">→ 连杆 1</text>
+    <text x="318" y="207" class="eq-sm">θ₂：连杆 1 延长方向</text>
+    <text x="346" y="233" class="eq-sm">→ 连杆 2</text>
+    <rect x="310" y="250" width="218" height="116" rx="4" class="callout"/>
+    <text x="326" y="280" class="eq-strong">输入</text>
+    <text x="326" y="308" class="eq-sm">L₁, L₂, P=(x,y)</text>
+    <text x="326" y="343" class="eq-strong">输出</text><text x="389" y="343" class="eq-sm">θ₁, θ₂</text>
+    <line x1="24" y1="440" x2="528" y2="440" class="rule"/>
+    <text x="24" y="474" class="small">思路：构造 O-E-P 三角形，先求 θ₂，再求 θ₁。</text>
+  </g>
+
+  <!-- Panel 2 -->
+  <g id="panel-2" transform="translate(624,116)">
+    <rect width="552" height="500" rx="5" class="panel"/>
+    <rect width="552" height="48" rx="5" class="panel-head"/>
+    <text x="20" y="32" class="section-title">2. 构造几何三角形</text>
+    <text x="24" y="82" class="label">把目标坐标转换为距离和方向。</text>
+    <g id="diagram-2" transform="translate(0,70)">
+      <line x1="180" y1="125" x2="180" y2="300" class="construction"/>
+      <path d="M 168 300 L 168 288 L 180 288" class="rule" fill="none"/>
+      <use href="#arm-pose"/>
+      <path d="M 128 300 A 58 58 0 0 0 100.9 250.9" class="angle"/>
+      <text x="138" y="291" class="label green-text">φ</text>
+      <text x="216" y="268" class="label blue-text">L₁</text>
+      <text x="211" y="179" class="label orange-text">L₂</text>
+      <text x="106" y="208" class="label">r</text>
+    </g>
+    <text x="318" y="166" class="eq">r = √(x² + y²)</text>
+    <text x="318" y="204" class="eq">φ = atan2(y, x)</text>
+    <text x="318" y="242" class="eq">r² = x² + y²</text>
+    <rect x="310" y="278" width="218" height="88" rx="4" class="callout"/>
+    <text x="326" y="312" class="small">atan2 可以保持</text><text x="326" y="338" class="small">正确的象限。</text>
+    <line x1="24" y1="440" x2="528" y2="440" class="rule"/>
+    <text x="24" y="474" class="small">现在 IK 已变成一个三边已知的三角形问题。</text>
+  </g>
+
+  <!-- Panel 3: place long equations below the triangle. -->
+  <g id="panel-3" transform="translate(1212,116)">
+    <rect width="552" height="500" rx="5" class="panel"/>
+    <rect width="552" height="48" rx="5" class="panel-head"/>
+    <text x="20" y="32" class="section-title">3. 求 θ₂：余弦定理</text>
+    <line x1="54" y1="104" x2="250" y2="104" class="construction"/>
+    <line x1="54" y1="104" x2="152" y2="238" class="link1"/>
+    <line x1="152" y1="238" x2="250" y2="104" class="link2"/>
+    <path d="M 125.4 201.7 A 45 45 0 0 1 178.6 201.7" class="angle"/>
+    <circle cx="54" cy="104" r="6" class="joint"/><circle cx="152" cy="238" r="6" class="joint"/><circle cx="250" cy="104" r="6" class="target"/>
+    <text x="36" y="91" class="label">O</text><text x="146" y="265" class="label">E</text><text x="257" y="94" class="label">P</text>
+    <text x="65" y="185" class="label blue-text">L₁</text><text x="222" y="185" class="label orange-text">L₂</text><text x="147" y="92" class="label">r</text>
+    <text x="152" y="174" text-anchor="middle" class="label green-text">π − θ₂</text>
+    <text x="306" y="125" class="small">三角形内角</text><text x="306" y="153" class="small">不等于有向关节角</text>
+    <text x="306" y="205" class="eq-sm">余弦定理 → c₂ → θ₂</text>
+    <line x1="24" y1="282" x2="528" y2="282" class="rule"/>
+    <text x="24" y="311" class="eq-sm">r² = L₁² + L₂² − 2L₁L₂ cos(π − θ₂)</text>
+    <text x="24" y="339" class="eq-sm">cos(π − θ₂) = −cos θ₂</text>
+    <text x="24" y="367" class="eq-sm">r² = L₁² + L₂² + 2L₁L₂ cos θ₂</text>
+    <text x="24" y="395" class="eq-sm">c₂ = cos θ₂ = (r² − L₁² − L₂²) / (2L₁L₂)</text>
+    <text x="24" y="423" class="eq-sm">c₂ = (x² + y² − L₁² − L₂²) / (2L₁L₂)</text>
+    <rect x="20" y="440" width="512" height="42" rx="4" class="callout"/>
+    <text x="32" y="467" class="eq-strong">θ₂ = atan2(±√(1 − c₂²), c₂)</text>
+    <text x="352" y="466" class="small">−1 ≤ c₂ ≤ 1；± 两分支</text>
+  </g>
+
+  <!-- Panel 4 -->
+  <g id="panel-4" transform="translate(36,640)">
+    <rect width="552" height="500" rx="5" class="panel"/>
+    <rect width="552" height="48" rx="5" class="panel-head"/>
+    <text x="20" y="32" class="section-title">4. 两组 IK 解</text>
+    <text x="24" y="82" class="label">同一个目标点通常对应两种姿态。</text>
+    <g id="diagram-4" transform="translate(0,70)">
+      <line x1="70" y1="300" x2="81.2171" y2="150.3365" class="ghost1"/>
+      <line x1="81.2171" y1="150.3365" x2="180" y2="125" class="ghost2"/>
+      <use href="#arm-pose"/>
+      <circle cx="81.2171" cy="150.3365" r="6" fill="#fff" stroke="#7194bd" stroke-width="2"/>
+      <text x="96" y="177" class="small">肘上 E′</text>
+    </g>
+    <text x="320" y="155" class="eq-sm">同一个目标点 P</text>
+    <line x1="320" y1="196" x2="354" y2="196" class="link1"/><text x="370" y="201" class="small">肘下姿态</text>
+    <text x="370" y="229" class="eq-sm">sin θ₂ &gt; 0</text>
+    <line x1="320" y1="265" x2="354" y2="265" class="ghost1"/><text x="370" y="270" class="small">肘上姿态</text>
+    <text x="370" y="298" class="eq-sm">sin θ₂ &lt; 0</text>
+    <rect x="310" y="322" width="218" height="100" rx="4" class="warning"/>
+    <text x="326" y="352" class="eq-sm">θ₂ = +arccos(c₂)</text><text x="326" y="380" class="eq-sm">或 θ₂ = −arccos(c₂)</text><text x="326" y="405" class="small">选择一个分支。</text>
+    <line x1="24" y1="440" x2="528" y2="440" class="rule"/>
+    <text x="24" y="474" class="small">按本图坐标约定，sin θ₂ 的正负决定肘点所在侧。</text>
+  </g>
+
+  <!-- Panel 5: separate angle arcs by radius and keep formulas below. -->
+  <g id="panel-5" transform="translate(624,640)">
+    <rect width="552" height="500" rx="5" class="panel"/>
+    <rect width="552" height="48" rx="5" class="panel-head"/>
+    <text x="20" y="32" class="section-title">5. 求 θ₁</text>
+    <text x="24" y="82" class="label">目标方向减去几何修正角。</text>
+    <g id="diagram-5">
+      <use href="#arm-pose"/>
+      <path d="M 112 300 A 42 42 0 0 0 106.4 279" class="angle"/>
+      <text x="134" y="292" class="small green-text">θ₁</text>
+      <path d="M 139.3 260 A 80 80 0 0 0 112.6 232.3" class="angle"/>
+      <text x="98" y="224" class="small green-text">α</text>
+      <path d="M 182 300 A 112 112 0 0 0 129.6 205.2" class="angle"/>
+      <text x="193" y="289" class="small green-text">φ</text>
+    </g>
+    <rect x="310" y="112" width="218" height="190" rx="4" class="callout"/>
+    <text x="326" y="142" class="eq-strong">θ₁ = φ − α</text>
+    <text x="326" y="180" class="eq-sm">tan α =</text>
+    <text x="421" y="200" text-anchor="middle" class="eq-sm">L₂ sin θ₂</text>
+    <line x1="343" y1="211" x2="499" y2="211" class="axis"/>
+    <text x="421" y="237" text-anchor="middle" class="eq-sm">L₁ + L₂ cos θ₂</text>
+    <text x="326" y="278" class="small">沿连杆 1 的方向分解</text>
+    <line x1="24" y1="340" x2="528" y2="340" class="rule"/>
+    <text x="24" y="370" class="eq-sm">α = atan2(L₂ sin θ₂, L₁ + L₂ cos θ₂)</text>
+    <rect x="20" y="390" width="512" height="62" rx="4" class="callout"/>
+    <text x="32" y="415" class="eq-sm">θ₁ = atan2(y, x)</text>
+    <text x="60" y="440" class="eq-sm">− atan2(L₂ sin θ₂, L₁ + L₂ cos θ₂)</text>
+    <text x="24" y="480" class="small">对两个 θ₂ 分支分别重复此步；用 atan2 处理象限。</text>
+  </g>
+
+  <!-- Panel 6 -->
+  <g id="panel-6" transform="translate(1212,640)">
+    <rect width="552" height="500" rx="5" class="panel"/>
+    <rect width="552" height="48" rx="5" class="panel-head"/>
+    <text x="20" y="32" class="section-title">6. 数值验证</text>
+    <text x="24" y="82" class="label">示例：L₁=4，L₂=3，P=(4,3)</text>
+    <text x="24" y="126" class="eq">r = √(4² + 3²) = 5</text>
+    <text x="24" y="163" class="eq">c₂ = (25 − 16 − 9) / 24 = 0</text>
+    <text x="24" y="200" class="eq">θ₂ = ±90°</text>
+    <text x="24" y="237" class="eq">φ = atan2(3,4) = 36.87°</text>
+    <line x1="24" y1="260" x2="528" y2="260" class="rule"/>
+    <text x="24" y="296" class="eq-strong">θ₂ = +90° → θ₁ = 0°</text>
+    <text x="24" y="333" class="eq-strong">θ₂ = −90° → θ₁ = 73.74°</text>
+    <rect x="20" y="358" width="512" height="108" rx="4" class="callout"/>
+    <text x="34" y="386" class="eq-sm">FK 回代：x = L₁ cos θ₁ + L₂ cos(θ₁+θ₂)</text>
+    <text x="34" y="416" class="eq-sm">　　　　y = L₁ sin θ₁ + L₂ sin(θ₁+θ₂)</text>
+    <text x="34" y="446" class="small">两组分支都回到 P=(4,3)，验证符号推导。</text>
+  </g>
+
+  <!-- Summary: two rows of three steps, followed by a separate reachability note. -->
+  <g id="summary" transform="translate(36,1164)">
+    <rect width="1728" height="200" rx="5" fill="#f4f8fc" stroke="#9cbce0" stroke-width="1.5"/>
+    <text x="20" y="32" class="section-title">IK 手推公式模板</text>
+    <line x1="20" y1="48" x2="1708" y2="48" class="rule"/>
+    <g transform="translate(28,78)">
+      <circle cx="12" cy="0" r="13" class="step"/><text x="12" y="6" class="step-num">1</text><text x="40" y="6" class="eq-sm">r = √(x² + y²)</text>
+      <circle cx="532" cy="0" r="13" class="step"/><text x="532" y="6" class="step-num">2</text><text x="560" y="6" class="eq-sm">φ = atan2(y, x)</text>
+      <circle cx="1092" cy="0" r="13" class="step"/><text x="1092" y="6" class="step-num">3</text><text x="1120" y="6" class="eq-sm">c₂ = (x² + y² − L₁² − L₂²) / (2L₁L₂)</text>
+    </g>
+    <g transform="translate(28,126)">
+      <circle cx="12" cy="0" r="13" class="step"/><text x="12" y="6" class="step-num">4</text><text x="40" y="6" class="eq-sm">θ₂ = atan2(±√(1 − c₂²), c₂)</text>
+      <circle cx="532" cy="0" r="13" class="step"/><text x="532" y="6" class="step-num">5</text><text x="560" y="6" class="eq-sm">θ₁ = atan2(y, x) − atan2(L₂ sin θ₂,</text><text x="597" y="31" class="eq-sm">L₁ + L₂ cos θ₂)</text>
+      <circle cx="1092" cy="0" r="13" class="step"/><text x="1092" y="6" class="step-num">6</text><text x="1120" y="6" class="eq-sm">回代 FK 检查两组分支</text>
+    </g>
+    <text x="28" y="184" class="small">可达条件：|L₁−L₂| ≤ r ≤ L₁+L₂ | 边界 c₂=±1：两组解合并。</text>
+  </g>
+</svg>
